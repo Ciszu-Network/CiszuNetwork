@@ -16,6 +16,7 @@ import { ServerPremiumCard } from '@/components/dashboard/ServerPremiumCard';
 import { QuickHelp, HelpZone } from '@/components/dashboard/QuickHelp';
 import { NiceSelect, MultiSelect } from '@/components/dashboard/fields';
 import CounterRowEditor, { COUNTER_TYPES, type CounterRow } from '@/components/dashboard/CounterRowEditor';
+import RequiresPermissionsModal from '@/components/dashboard/RequiresPermissionsModal';
 import { SECTION_HELP } from '@/lib/dashboardCommands';
 import useLiveBotStatus from '@/components/home/useLiveBotStatus';
 import { resolveBotStatus } from '@/lib/botStatus';
@@ -550,26 +551,101 @@ export default function DashboardGuildClient({ guildId, guildName, guildIcon, us
   // instante sin esperar a recargar ni perder el estado del dashboard.
   const { dict } = useClientI18n();
   const t = dict.guildPage;
+  const [permModal, setPermModal] = useState<{ permission?: string | null } | null>(null);
   const createCounterChannel = useCallback(
     async (name: string): Promise<string | null> => {
+      const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
       try {
         const res = await fetch(`/api/dashboard/${guildId}/channels`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name, type: 2 }),
         });
-        const json = (await res.json()) as { channel?: { id: string; name: string; type: number; parentId?: string | null; position?: number; nsfw?: boolean } };
-        if (!res.ok || !json.channel?.id) {
+        const json = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          actionId?: number;
+          error?: string;
+          code?: number | string;
+          status?: number;
+          permission?: string | null;
+          channel?: { id: string; name: string; type: number; parentId?: string | null; position?: number; nsfw?: boolean };
+        };
+
+        const isPermissionError =
+          json.error === 'missing_permissions' ||
+          json.code === 'missing_permissions' ||
+          json.code === 50013 ||
+          json.status === 403 ||
+          res.status === 403;
+        if (!res.ok || !json.actionId) {
+          if (isPermissionError) {
+            setPermModal({ permission: json.permission ?? 'ManageChannels' });
+          } else {
+            toast(t.statsCreateError, 'error');
+          }
+          return null;
+        }
+
+        let resultRaw: string | null = null;
+        const deadline = Date.now() + 20_000;
+        while (Date.now() < deadline) {
+          await sleep(800);
+          const poll = await fetch(`/api/dashboard/${guildId}/channels?action=${json.actionId}`, { cache: 'no-store' });
+          if (!poll.ok) continue;
+          const data = (await poll.json().catch(() => ({}))) as {
+            action?: { processed?: boolean; result?: string | null } | null;
+          };
+          if (data.action?.processed) {
+            resultRaw = data.action.result ?? '';
+            break;
+          }
+        }
+
+        if (resultRaw === null) {
           toast(t.statsCreateError, 'error');
           return null;
         }
+
+        type CreateChannelResult = {
+          ok?: boolean;
+          code?: string;
+          permission?: string | null;
+          message?: string;
+          channelId?: string;
+          name?: string;
+          type?: number;
+          parentId?: string | null;
+          position?: number;
+          nsfw?: boolean;
+        };
+        let result: CreateChannelResult | null = null;
+        try {
+          result = JSON.parse(resultRaw) as CreateChannelResult;
+        } catch {
+          result = null;
+        }
+
+        if (!result) {
+          const message = resultRaw.startsWith('error:') ? resultRaw.slice(6).trim() : resultRaw;
+          toast(message || t.statsCreateError, 'error');
+          return null;
+        }
+        if (!result.ok || !result.channelId) {
+          if (result.code === 'missing_permissions') {
+            setPermModal({ permission: result.permission ?? 'ManageChannels' });
+          } else {
+            toast(result.message || t.statsCreateError, 'error');
+          }
+          return null;
+        }
+
         const created = {
-          id: json.channel.id,
-          name: json.channel.name,
-          type: typeof json.channel.type === 'number' ? json.channel.type : 2,
-          parentId: json.channel.parentId ?? null,
-          position: json.channel.position ?? 0,
-          nsfw: Boolean(json.channel.nsfw),
+          id: result.channelId,
+          name: result.name ?? name,
+          type: typeof result.type === 'number' ? result.type : 2,
+          parentId: result.parentId ?? null,
+          position: result.position ?? 0,
+          nsfw: Boolean(result.nsfw),
         };
         queryClient.setQueryData<GuildInfo>(['guild-info', guildId], (previous) =>
           previous
@@ -1519,6 +1595,13 @@ export default function DashboardGuildClient({ guildId, guildName, guildIcon, us
 
   const saveMutation = useMutation({
     mutationFn: async (next: GuildConfig) => {
+      if (
+        Array.isArray(next.counters) &&
+        next.counters.length > 0 &&
+        hasPerm(guildData?.botPermissions, 16) === false
+      ) {
+        throw new Error('missing_permissions');
+      }
       const base = baseline ? (JSON.parse(baseline) as GuildConfig) : null;
       const patch = base
         ? Object.fromEntries(
@@ -1582,8 +1665,13 @@ export default function DashboardGuildClient({ guildId, guildName, guildIcon, us
       okTimer.current = setTimeout(() => setStatus('idle'), 1200);
     },
     onError: (err: unknown) => {
-      setStatus('error');
       const message = err instanceof Error ? err.message : '';
+      if (message === 'missing_permissions') {
+        setStatus('idle');
+        setPermModal({ permission: 'ManageChannels' });
+        return;
+      }
+      setStatus('error');
       const issue = message.startsWith('save_failed:') ? message.slice('save_failed:'.length) : '';
       setError(
         message === 'slug_taken'
@@ -5153,6 +5241,13 @@ export default function DashboardGuildClient({ guildId, guildName, guildIcon, us
                     const nextCounters = ((config.counters ?? []) as CounterRow[]).map((entry, i) => (i === idx ? next : entry));
                     update({ counters: nextCounters });
                   }}
+                  onCreated={(next) => {
+                    if (!config) return;
+                    const nextCounters = ((config.counters ?? []) as CounterRow[]).map((entry, i) => (i === idx ? next : entry));
+                    const nextConfig = { ...config, counters: nextCounters };
+                    update({ counters: nextCounters });
+                    void saveMutation.mutateAsync(nextConfig).catch(() => undefined);
+                  }}
                   onRemove={() => {
                     const nextCounters = ((config.counters ?? []) as CounterRow[]).filter((_, i) => i !== idx);
                     update({ counters: nextCounters });
@@ -6069,6 +6164,13 @@ export default function DashboardGuildClient({ guildId, guildName, guildIcon, us
           </div>
         )}
       </Modal>
+
+      <RequiresPermissionsModal
+        open={permModal !== null}
+        guildId={guildId}
+        permission={permModal?.permission ?? null}
+        onClose={() => setPermModal(null)}
+      />
 
       <SaveDock
         note={offline ? dict.botStatus.saveOfflineNote.replace('{reason}', dict.botStatus.reasons[offlineReasonKey]) : null}

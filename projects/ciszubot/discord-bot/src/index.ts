@@ -23,6 +23,7 @@ import { gateCommand } from './utils/commandGate';
 import { resolveFeatureForCommand, isPremiumCommand } from './config/features';
 import { getFeatureState, isPremiumBeta } from './services/featureFlags';
 import { getGuildConfig, isNsfwUnlocked } from './services/configService';
+import { langOf, tr } from './services/i18n';
 import { runCustomCommand } from './services/customCommands';
 import { startAutopostLoop } from './services/autoposts';
 import { startNewsLoop } from './services/news';
@@ -222,7 +223,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
     } catch (error) {
       logger.error(`Error en slash '/${interaction.commandName}':`, error);
       captureError(error, { context: 'slash_command', command: interaction.commandName, user: interaction.user.id });
-      const content = '❌ Hubo un error al ejecutar este comando.';
+      const L_inter = await langOf({ guild: interaction.guildId ? { id: interaction.guildId } : null });
+      const content = tr(L_inter, '❌ Hubo un error al ejecutar este comando.', '❌ There was an error executing this command.');
       if (interaction.deferred || interaction.replied) {
         await interaction.followUp({ content, ephemeral: true }).catch(() => undefined);
       } else {
@@ -235,13 +237,14 @@ client.on(Events.InteractionCreate, async (interaction) => {
   if (interaction.isStringSelectMenu() && interaction.customId === 'help_select') {
     await interaction.deferUpdate().catch(() => undefined);
     const selected = interaction.values[0];
+    const L = await langOf({ guild: interaction.guildId ? { id: interaction.guildId } : null });
 
     // Categoría seleccionada → listar comandos de esa categoría
     if (selected.startsWith('cat:')) {
       const cat = selected.slice(4);
       const cmds = Array.from(client.commands.commands.values()).filter((c) => (c.category || 'General') === cat);
       if (cmds.length === 0) {
-        await interaction.followUp({ content: '❌ ¡Categoría no encontrada!', ephemeral: true }).catch(() => undefined);
+        await interaction.followUp({ content: tr(L, '❌ ¡Categoría no encontrada!', '❌ Category not found!'), ephemeral: true }).catch(() => undefined);
         return;
       }
       const sample = cmds[0];
@@ -255,7 +258,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
         await interaction
           .followUp({
             content:
-              '🔞 Los comandos +18 están desactivados en este servidor. Actívalos en el dashboard → **General** → **+18**.',
+              tr(L, '🔞 Los comandos +18 están desactivados en este servidor. Actívalos en el dashboard → **General** → **+18**.', '🔞 +18 commands are disabled in this server. Enable them in the dashboard → **General** → **+18**.'),
             ephemeral: true,
           })
           .catch(() => undefined);
@@ -264,9 +267,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
       const catDisabled = Boolean(catState && !catState.enabled);
       const catEmbed = new EmbedBuilder()
         .setColor(config.colors.primary as `#${string}`)
-        .setTitle(`${cat === '+18' ? '🔞' : '📁'} ${cat} — ${cmds.length} comandos${catDisabled ? ' · ⛔ desactivada' : ''}`)
-        .setDescription(cmds.map((c) => `\`${config.prefix}${c.name}\` - ${c.description || 'Sin descripción'}`).join('\n').slice(0, 4096))
-        .setFooter({ text: `CiszuBot • Solicitado por ${interaction.user.tag}`, iconURL: interaction.user.displayAvatarURL() })
+        .setTitle(`${cat === '+18' ? '🔞' : '📁'} ${cat} — ${cmds.length} ${tr(L, 'comandos', 'commands')}${catDisabled ? tr(L, ' · ⛔ desactivada', ' · ⛔ disabled') : ''}`)
+        .setDescription(cmds.map((c) => `\`${config.prefix}${c.name}\` - ${c.description || tr(L, 'Sin descripción', 'No description')}`).join('\n').slice(0, 4096))
+        .setFooter({ text: tr(L, `CiszuBot • Solicitado por ${interaction.user.tag}`, `CiszuBot • Requested by ${interaction.user.tag}`), iconURL: interaction.user.displayAvatarURL() })
         .setTimestamp();
       await interaction.followUp({ embeds: [catEmbed], ephemeral: true }).catch(() => undefined);
       return;
@@ -274,16 +277,16 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
     const command = client.commands.get(selected);
     if (!command) {
-      await interaction.followUp({ content: '❌ ¡Comando no encontrado!', ephemeral: true }).catch(() => undefined);
+      await interaction.followUp({ content: tr(L, '❌ ¡Comando no encontrado!', '❌ Command not found!'), ephemeral: true }).catch(() => undefined);
       return;
     }
     const embed = new EmbedBuilder()
       .setColor(config.colors.primary as `#${string}`)
-      .setTitle(`📖 Comando: ${command.name}`)
-      .setDescription(command.description || 'Sin descripción disponible')
+      .setTitle(tr(L, `📖 Comando: ${command.name}`, `📖 Command: ${command.name}`))
+      .setDescription(command.description || tr(L, 'Sin descripción disponible', 'No description available'))
       .addFields(
-        { name: '📝 Uso', value: `\`${command.usage || `${config.prefix}${command.name}`}\``, inline: true },
-        { name: '📂 Categoría', value: command.category || 'General', inline: true },
+        { name: tr(L, '📝 Uso', '📝 Usage'), value: `\`${command.usage || `${config.prefix}${command.name}`}\``, inline: true },
+        { name: tr(L, '📂 Categoría', '📂 Category'), value: command.category || 'General', inline: true },
       );
     if (command.aliases.length > 0) {
       embed.addFields({ name: '🔗 Aliases', value: command.aliases.map((a) => `\`${a}\``).join(', '), inline: false });
@@ -291,7 +294,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
     const detailSlug = resolveFeatureForCommand(command);
     const detailState = detailSlug ? await getFeatureState(detailSlug) : null;
     if (detailState && !detailState.enabled) {
-      embed.addFields({ name: '⛔ Desactivada', value: detailState.reason ?? 'Sin motivo especificado', inline: false });
+      embed.addFields({ name: tr(L, '⛔ Desactivada', '⛔ Disabled'), value: detailState.reason ?? tr(L, 'Sin motivo especificado', 'No reason specified'), inline: false });
     }
     if (command.category === '+18') {
       const detailCfg = interaction.guildId ? await getGuildConfig(interaction.guildId) : null;
@@ -299,8 +302,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
         !detailState?.enabled || !detailCfg || !isNsfwUnlocked(detailCfg) || !detailCfg.nsfw_commands_enabled;
       if (detailNsfwBlocked) {
         embed.addFields({
-          name: '🔞 +18 desactivado',
-          value: 'Actívalo en el dashboard → **General** → **+18**.',
+          name: tr(L, '🔞 +18 desactivado', '🔞 +18 disabled'),
+          value: tr(L, 'Actívalo en el dashboard → **General** → **+18**.', 'Enable it in the dashboard → **General** → **+18**.'),
           inline: false,
         });
       }
@@ -309,12 +312,12 @@ client.on(Events.InteractionCreate, async (interaction) => {
       const beta = await isPremiumBeta();
       embed.addFields({
         name: '⭐ Premium',
-        value: beta ? 'Gratis durante la beta' : 'Requiere Premium del servidor',
+        value: beta ? tr(L, 'Gratis durante la beta', 'Free during beta') : tr(L, 'Requiere Premium del servidor', 'Requires server Premium'),
         inline: false,
       });
     }
     embed.setFooter({
-      text: `CiszuBot • Solicitado por ${interaction.user.tag}`,
+      text: tr(L, `CiszuBot • Solicitado por ${interaction.user.tag}`, `CiszuBot • Requested by ${interaction.user.tag}`),
       iconURL: interaction.user.displayAvatarURL(),
     }).setTimestamp();
 
@@ -360,7 +363,8 @@ client.on('messageCreate', async (message) => {
 
     if (!commandName) {
       if (isMention) {
-        const saludos = [
+        const Lm = await langOf(message);
+        const saludosEs = [
           '¡Hola! ¿En qué puedo ayudarte?',
           '¿Qué pasa? ¿Necesitas algo?',
           '¡Hey! ¿Cómo estás?',
@@ -372,13 +376,26 @@ client.on('messageCreate', async (message) => {
           '¡Hey! ¿Te puedo ayudar en algo?',
           '¿Qué pasa? ¿Todo bien por aquí?',
         ];
+        const saludosEn = [
+          'Hi! How can I help you?',
+          'What is up? Need anything?',
+          'Hey! How are you?',
+          'What is going on? All good?',
+          'Greetings! How can I serve you?',
+          'How is your day going? Need help with something?',
+          'Hello again! What can I do for you?',
+          'What is up? Looking for a command?',
+          'Hey! Can I help you with anything?',
+          'What is up? Everything okay here?',
+        ];
+        const saludos = Lm === 'en' ? saludosEn : saludosEs;
         const color = Math.floor(Math.random() * 16777215);
         const embed = new EmbedBuilder()
           .setColor(color)
-          .setTitle('👋 ¡Hola!')
+          .setTitle(tr(Lm, '👋 ¡Hola!', '👋 Hello!'))
           .setDescription(saludos[Math.floor(Math.random() * saludos.length)])
           .setFooter({
-            text: `CiszuBot • Solicitado por ${message.author.tag}`,
+            text: tr(Lm, `CiszuBot • Solicitado por ${message.author.tag}`, `CiszuBot • Requested by ${message.author.tag}`),
             iconURL: message.client.user?.displayAvatarURL(),
           })
           .setTimestamp();
@@ -405,12 +422,13 @@ client.on('messageCreate', async (message) => {
         if (handled) return;
       }
       logger.warn(`Comando desconocido: ${commandName} por ${message.author.tag}`);
+      const Lu = await langOf(message);
       const embed = new EmbedBuilder()
         .setColor('#FF0000')
-        .setTitle('❌ Comando no encontrado')
-        .setDescription(`El comando "${commandName}" no está registrado.`)
+        .setTitle(tr(Lu, '❌ Comando no encontrado', '❌ Command not found'))
+        .setDescription(tr(Lu, `El comando "${commandName}" no está registrado.`, `The command "${commandName}" is not registered.`))
         .setFooter({
-          text: `Solicitado por ${message.author.tag}`,
+          text: tr(Lu, `Solicitado por ${message.author.tag}`, `Requested by ${message.author.tag}`),
           iconURL: message.author.displayAvatarURL(),
         });
       await message.reply({ embeds: [embed] });
@@ -436,7 +454,8 @@ client.on('messageCreate', async (message) => {
     } catch (error) {
       logger.error(`Error al ejecutar '${commandName}':`, error);
       captureError(error, { context: 'prefix_command', command: commandName, user: message.author.id });
-      await message.reply('❌ Ocurrió un error al ejecutar este comando.').catch(() => undefined);
+      const Le = await langOf(message);
+      await message.reply(tr(Le, '❌ Ocurrió un error al ejecutar este comando.', '❌ An error occurred while executing this command.')).catch(() => undefined);
     }
   }
 });

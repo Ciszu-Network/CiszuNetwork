@@ -62,7 +62,7 @@ export async function presenceForUser(
   const rows = (rowsRes.data ?? []) as PresenceRow[];
   if (rows.length === 0) {
     return [{
-      status: privateAccount ? 'offline' : 'active',
+      status: 'offline',
       device: 'desktop',
       client: 'web',
       website,

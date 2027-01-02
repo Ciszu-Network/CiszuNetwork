@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/config/supabase';
-import { SmartSaveDock, useSmartSave } from '@ciszu/ui';
+import { Icon, SmartSaveDock, useSmartSave } from '@ciszu/ui';
 import { useAppStore } from '@/store/useAppStore';
 import { useT } from '@/hooks/useT';
 
@@ -14,6 +14,12 @@ interface PrivacyProfile {
   show_last_seen?: boolean | null;
   show_favorites_public?: boolean | null;
   show_saved_public?: boolean | null;
+  show_published_levels_public?: boolean | null;
+  show_artist_levels_public?: boolean | null;
+  show_ranked_stats_public?: boolean | null;
+  show_ranked_modes_public?: boolean | null;
+  show_ranked_styles_public?: boolean | null;
+  show_ranked_history_public?: boolean | null;
 }
 
 interface PrivacyDraft {
@@ -22,6 +28,12 @@ interface PrivacyDraft {
   showLastSeen: boolean;
   showFavoritesPublic: boolean;
   showSavedPublic: boolean;
+  showPublishedLevels: boolean;
+  showArtistLevels: boolean;
+  showRankedStats: boolean;
+  showRankedModes: boolean;
+  showRankedStyles: boolean;
+  showRankedHistory: boolean;
 }
 
 export default function MuzicmaniaPrivacyPanel() {
@@ -38,7 +50,7 @@ export default function MuzicmaniaPrivacyPanel() {
     let alive = true;
     supabase
       .from('profiles')
-      .select('birth_privacy, show_online_status, show_last_seen, show_favorites_public, show_saved_public')
+      .select('birth_privacy, show_online_status, show_last_seen, show_favorites_public, show_saved_public, show_published_levels_public, show_artist_levels_public, show_ranked_stats_public, show_ranked_modes_public, show_ranked_styles_public, show_ranked_history_public')
       .eq('id', user.id)
       .maybeSingle()
       .then(({ data }: { data: PrivacyProfile | null }) => {
@@ -57,6 +69,12 @@ export default function MuzicmaniaPrivacyPanel() {
       showLastSeen: profile?.show_last_seen !== false,
       showFavoritesPublic: profile?.show_favorites_public !== false,
       showSavedPublic: profile?.show_saved_public !== false,
+      showPublishedLevels: profile?.show_published_levels_public !== false,
+      showArtistLevels: profile?.show_artist_levels_public !== false,
+      showRankedStats: profile?.show_ranked_stats_public !== false,
+      showRankedModes: profile?.show_ranked_modes_public !== false,
+      showRankedStyles: profile?.show_ranked_styles_public !== false,
+      showRankedHistory: profile?.show_ranked_history_public !== false,
     }),
     [profile],
   );
@@ -65,7 +83,7 @@ export default function MuzicmaniaPrivacyPanel() {
     initial: initialDraft,
     resetToken: `${user?.id ?? ''}:${loaded ? '1' : '0'}`,
     storageKey: 'muzic-profile-privacy',
-    autoSaveDefault: true,
+    autoSaveDefault: false,
     guardLabel: 'Privacidad del perfil',
     save: async (draft) => {
       if (!user?.id) throw new Error('Inicia sesión para guardar la privacidad de tu perfil.');
@@ -75,6 +93,12 @@ export default function MuzicmaniaPrivacyPanel() {
         show_last_seen: draft.showLastSeen,
         show_favorites_public: draft.showFavoritesPublic,
         show_saved_public: draft.showSavedPublic,
+        show_published_levels_public: draft.showPublishedLevels,
+        show_artist_levels_public: draft.showArtistLevels,
+        show_ranked_stats_public: draft.showRankedStats,
+        show_ranked_modes_public: draft.showRankedModes,
+        show_ranked_styles_public: draft.showRankedStyles,
+        show_ranked_history_public: draft.showRankedHistory,
       };
       const { error } = await supabase.from('profiles').update(values).eq('id', user.id);
       if (error) throw new Error(error.message || 'No se pudo guardar la privacidad.');
@@ -164,6 +188,51 @@ export default function MuzicmaniaPrivacyPanel() {
             aria-label="Lista de guardados pública"
           />
         </div>
+      </div>
+
+      <div className={`${CARD} space-y-4`}>
+        <div>
+          <h3 className="font-header text-sm font-black uppercase tracking-widest text-ink">Niveles publicados</h3>
+          <p className="mt-1 text-[10px] font-bold text-muted">Muestra u oculta la categoría de niveles publicados en tu perfil público.</p>
+        </div>
+        <label className="flex items-center justify-between gap-4 text-[10px] font-bold text-white/65">
+          <span className="inline-flex items-center gap-1.5"><Icon name="stack" size={12} className="text-emerald-300" /> Mostrar niveles publicados en mi perfil</span>
+          <input type="checkbox" checked={draft.showPublishedLevels} onChange={(event) => smartSave.update({ showPublishedLevels: event.target.checked })} className="h-4 w-4 accent-emerald-400" />
+        </label>
+      </div>
+
+      <div className={`${CARD} space-y-4`}>
+        <div>
+          <h3 className="font-header text-sm font-black uppercase tracking-widest text-ink">Niveles como artista</h3>
+          <p className="mt-1 text-[10px] font-bold text-muted">Solo incluye menciones de artistas aceptadas por publicadores verificados.</p>
+        </div>
+        <label className="flex items-center justify-between gap-4 text-[10px] font-bold text-white/65">
+          <span className="inline-flex items-center gap-1.5"><Icon name="music" size={12} className="text-fuchsia-300" /> Mostrar niveles como artista en mi perfil</span>
+          <input type="checkbox" checked={draft.showArtistLevels} onChange={(event) => smartSave.update({ showArtistLevels: event.target.checked })} className="h-4 w-4 accent-fuchsia-400" />
+        </label>
+      </div>
+
+      <div className={`${CARD} space-y-4`}>
+        <div>
+          <h3 className="font-header text-sm font-black uppercase tracking-widest text-ink">Estadísticas ranked</h3>
+          <p className="mt-1 text-[10px] font-bold text-muted">Controla qué parte de tu progreso ranked se muestra en tu perfil público.</p>
+        </div>
+        {([
+          ['showRankedStats', 'Mostrar estadísticas ranked en mi perfil', 'trophy', 'text-amber-300'],
+          ['showRankedModes', 'Mostrar desglose por modos (1v1, 2v2, FFA…)', 'gamepad', 'text-cyan-300'],
+          ['showRankedStyles', 'Mostrar agregados por estilo (PVP / TEAM / FFA)', 'target', 'text-fuchsia-300'],
+          ['showRankedHistory', 'Mostrar historial reciente de partidas ranked', 'history', 'text-sky-300'],
+        ] as const).map(([key, label, icon, color]) => (
+          <label key={key} className="flex items-center justify-between gap-4 text-[10px] font-bold text-white/65">
+            <span className="inline-flex items-center gap-1.5"><Icon name={icon} size={12} className={color} /> {label}</span>
+            <input
+              type="checkbox"
+              checked={Boolean((draft as unknown as Record<string, unknown>)[key])}
+              onChange={(event) => smartSave.update({ [key]: event.target.checked } as Partial<PrivacyDraft>)}
+              className="h-4 w-4 accent-fuchsia-400"
+            />
+          </label>
+        ))}
       </div>
 
       <SmartSaveDock state={smartSave} label="Privacidad del perfil · MuzicMania" />

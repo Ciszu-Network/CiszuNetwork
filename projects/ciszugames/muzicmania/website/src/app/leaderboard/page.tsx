@@ -12,6 +12,8 @@ import { useSeasonT } from '@/lib/seasonI18n';
 import { TRACKS_DATA } from '@/data/tracks';
 import { albumCover, trackCover } from '@/utils/musicAssets';
 import { supabase } from '@/config/supabase';
+import { RankedEmblemBadge } from '@/components/ranked/RankedProgressModal';
+import { RANKED_FORMATS, formatForMode, divisionMeta } from '@/lib/ranked/rankedSystem';
 
 const LEADERBOARD_TAG_STYLE: Record<string, { cls: string; label: string; icon: string }> = {
   owner: { cls: 'border-fuchsia-300/70 bg-fuchsia-500/25 text-fuchsia-50', label: 'OWNER', icon: 'crown' },
@@ -110,6 +112,11 @@ export default function LeaderboardPage() {
   const [xpMode, setXpMode] = useState<'current' | 'historical'>('current');
   const [period, setPeriod] = useState('all');
   const [modality, setModality] = useState('all');
+  const [rankedSystem, setRankedSystem] = useState<'general' | 'ranked' | 'casual'>('general');
+  const [rankedModes, setRankedModes] = useState<string[]>([]);
+  const [rankedStyles, setRankedStyles] = useState<string[]>([]);
+  const [rankedEntries, setRankedEntries] = useState<Array<Record<string, any>>>([]);
+  const [rankedLoading, setRankedLoading] = useState(false);
   const [speedFilter, setSpeedFilter] = useState('all');
   const [scope, setScope] = useState<ScopeType>('global');
   const [scopeValues, setScopeValues] = useState<string[]>([]);
@@ -228,6 +235,28 @@ export default function LeaderboardPage() {
   useEffect(() => {
     void fetchLeaderboard();
   }, [fetchLeaderboard]);
+
+  useEffect(() => {
+    if (rankedSystem === 'general') return;
+    let alive = true;
+    setRankedLoading(true);
+    void (async () => {
+      try {
+        const params = new URLSearchParams({ system: rankedSystem, limit: '50' });
+        if (rankedModes.length > 0) params.set('modes', rankedModes.join(','));
+        if (rankedStyles.length > 0) params.set('styles', rankedStyles.join(','));
+        const response = await fetch(`/api/ranked/leaderboard?${params.toString()}`, { cache: 'no-store' });
+        if (!response.ok) throw new Error('ranked_leaderboard');
+        const body = await response.json() as { data?: Array<Record<string, any>> };
+        if (alive) setRankedEntries(Array.isArray(body.data) ? body.data : []);
+      } catch {
+        if (alive) setRankedEntries([]);
+      } finally {
+        if (alive) setRankedLoading(false);
+      }
+    })();
+    return () => { alive = false; };
+  }, [rankedSystem, rankedModes, rankedStyles]);
 
   useEffect(() => {
     if (sortBy === 'season_xp' || sortBy === 'season_level') setXpMode('current');
@@ -410,6 +439,89 @@ export default function LeaderboardPage() {
         <motion.section initial="hidden" animate="visible" variants={sectionVariants} className="bg-doc-dark border border-white/10 p-8 rounded-[3.5rem] shadow-2xl backdrop-blur-3xl relative z-30 overflow-visible group">
           <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-neon-yellow via-neon-blue to-neon-orange opacity-30 rounded-t-[3.5rem]" />
 
+          <div className="mb-8 rounded-3xl border border-white/10 bg-black/40 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-[8px] font-black uppercase tracking-[0.3em] text-fuchsia-300/80">Clasificación competitiva</p>
+                <p className="mt-0.5 text-[9px] font-bold uppercase tracking-widest text-white/40">Ranked y Casual tienen sistemas y filtros propios.</p>
+              </div>
+              <div className="flex flex-wrap gap-1 rounded-xl border border-white/10 bg-black/50 p-1">
+                {([
+                  ['general', 'General', 'globe'],
+                  ['ranked', 'Ranked', 'trophy'],
+                  ['casual', 'Casual', 'heart'],
+                ] as const).map(([value, label, icon]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => { setRankedSystem(value); setRankedModes([]); setRankedStyles([]); }}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-[9px] font-black uppercase tracking-widest transition ${
+                      rankedSystem === value
+                        ? value === 'ranked'
+                          ? 'bg-fuchsia-400/20 text-fuchsia-100'
+                          : value === 'casual'
+                            ? 'bg-emerald-400/15 text-emerald-200'
+                            : 'bg-white/10 text-white'
+                        : 'text-white/35 hover:text-white'
+                    }`}
+                  >
+                    <Icon name={icon} size={12} /> {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {rankedSystem !== 'general' && (
+              <div className="mt-4 grid gap-3 lg:grid-cols-2">
+                <div>
+                  <p className="mb-1.5 text-[8px] font-black uppercase tracking-widest text-white/35">Modos (multiselección)</p>
+                  <div className="flex flex-wrap gap-1">
+                    {RANKED_FORMATS.map((format) => {
+                      const active = rankedModes.includes(format.id);
+                      return (
+                        <button
+                          key={format.id}
+                          type="button"
+                          onClick={() => setRankedModes((current) => active ? current.filter((item) => item !== format.id) : [...current, format.id])}
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[7px] font-black uppercase tracking-widest transition ${active ? 'border-cyan-300/55 bg-cyan-400/15 text-cyan-100' : 'border-white/10 bg-white/[0.02] text-white/40 hover:text-white'}`}
+                        >
+                          <Icon name={format.icon} size={10} /> {format.label}
+                        </button>
+                      );
+                    })}
+                    {rankedModes.length > 0 && (
+                      <button type="button" onClick={() => setRankedModes([])} className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1.5 text-[7px] font-black uppercase tracking-widest text-white/35 hover:text-white"><Icon name="close" size={9} /> Todos</button>
+                    )}
+                  </div>
+                </div>
+                <div>
+                  <p className="mb-1.5 text-[8px] font-black uppercase tracking-widest text-white/35">Estilo (multiselección)</p>
+                  <div className="flex flex-wrap gap-1">
+                    {([
+                      ['pvp', 'PVP', 'target', '#22d3ee'],
+                      ['team', 'TEAM', 'users', '#a855f7'],
+                      ['ffa', 'FFA', 'flame', '#f59e0b'],
+                    ] as const).map(([value, label, icon, color]) => {
+                      const active = rankedStyles.includes(value);
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          onClick={() => setRankedStyles((current) => active ? current.filter((item) => item !== value) : [...current, value])}
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[7px] font-black uppercase tracking-widest transition ${active ? 'bg-white/10 text-white' : 'border-white/10 bg-white/[0.02] text-white/40 hover:text-white'}`}
+                          style={active ? { borderColor: `${color}99`, color } : undefined}
+                        >
+                          <Icon name={icon} size={10} /> {label}
+                        </button>
+                      );
+                    })}
+                    {rankedStyles.length > 0 && (
+                      <button type="button" onClick={() => setRankedStyles([])} className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1.5 text-[7px] font-black uppercase tracking-widest text-white/35 hover:text-white"><Icon name="close" size={9} /> Todos</button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
           <div className="flex flex-col gap-8">
             <div className="flex flex-col lg:flex-row items-center justify-between gap-6">
               <div className="flex items-center gap-5">
@@ -631,8 +743,99 @@ export default function LeaderboardPage() {
           </div>
         </motion.section>
 
+        {/* --- RANKED / CASUAL GRID --- */}
+        {rankedSystem !== 'general' && (
+          <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-2">
+              <div>
+                <p className="text-[8px] font-black uppercase tracking-[0.3em] text-fuchsia-300/80">{rankedSystem === 'ranked' ? 'Leaderboard ranked' : 'Leaderboard casual'}</p>
+                <h3 className="font-header text-2xl font-black uppercase italic tracking-tight text-white">
+                  {rankedSystem === 'ranked' ? 'Ranked por temporada' : 'Casual · Beatz ganados'}
+                </h3>
+              </div>
+              <p className="text-[8px] font-bold uppercase tracking-widest text-white/35">
+                {rankedSystem === 'ranked' ? 'Copas, división, tier y winrate por modo/estilo' : 'Victorias y Beatz acumulados en salas casual'}
+              </p>
+            </div>
+            {rankedLoading ? (
+              <div className="space-y-2">{[0, 1, 2, 3].map((i) => <div key={i} className="h-20 animate-pulse rounded-[2rem] border border-white/5 bg-doc-dark/40" />)}</div>
+            ) : rankedEntries.length === 0 ? (
+              <div className="rounded-[2rem] border border-white/5 bg-doc-dark/60 p-10 text-center">
+                <Icon name={rankedSystem === 'ranked' ? 'trophy' : 'heart'} size={28} className="mx-auto mb-2 text-white/20" />
+                <p className="font-header text-lg font-black uppercase italic text-white/55">
+                  {rankedSystem === 'ranked' ? 'Aún no hay jugadores colocados en ranked con estos filtros.' : 'Aún no hay partidas casuales registradas con estos filtros.'}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {rankedEntries.map((entry, index) => {
+                  const format = formatForMode(entry.mode_key);
+                  const meta = divisionMeta(entry.division);
+                  const isRanked = rankedSystem === 'ranked';
+                  const username = entry.username || '';
+                  const name = entry.display_name || username || 'Jugador';
+                  const winrate = Number(entry.matches ?? 0) > 0 ? Math.round((Number(entry.wins ?? 0) / Number(entry.matches ?? 0)) * 100) : 0;
+                  return (
+                    <Link
+                      key={`${rankedSystem}:${entry.user_id}`}
+                      href={username ? `/profile/@${encodeURIComponent(username)}` : `/profile/${entry.user_id}`}
+                      className="block"
+                    >
+                      <div
+                        className="flex flex-wrap items-center gap-3 rounded-[2rem] border-2 border-white/5 bg-doc-dark p-4 transition hover:border-white/20 md:flex-nowrap md:p-5"
+                        style={index < 3 && isRanked ? { borderColor: `${meta.color}66` } : undefined}
+                      >
+                        <div className="w-10 shrink-0 text-center font-header text-2xl font-black italic text-white/25 md:text-3xl" style={index < 3 && isRanked ? { color: meta.color } : undefined}>
+                          {String(entry.rank ?? index + 1).padStart(2, '0')}
+                        </div>
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
+                          {entry.avatar_url ? (
+                            <ProfileAvatar src={entry.avatar_url} alt={`Avatar de ${name}`} width={48} height={48} className="h-12 w-12 rounded-2xl border-2 border-white/10 object-cover" />
+                          ) : (
+                            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border-2 border-white/10 bg-black font-header text-xl font-black text-white/40">{String(name).charAt(0).toUpperCase()}</span>
+                          )}
+                          <div className="min-w-0">
+                            <p className="truncate font-header text-base font-black uppercase italic tracking-tight text-white md:text-xl">{name}</p>
+                            <p className="truncate text-[8px] font-black uppercase tracking-[0.25em] text-white/25">@{username || 'usuario'} · {format.label}</p>
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                              {isRanked ? (
+                                <RankedEmblemBadge division={entry.division} tier={entry.tier} mode={entry.mode_key} unranked={false} size="sm" />
+                              ) : (
+                                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-emerald-200"><Icon name="heart" size={9} /> Casual</span>
+                              )}
+                              <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-white/40"><Icon name={format.icon} size={9} className="mr-1 inline" /> {format.style.toUpperCase()}</span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="grid shrink-0 grid-cols-4 gap-2 text-center">
+                          <div className="min-w-[4.5rem] rounded-xl border border-white/10 bg-black/30 px-2 py-1.5">
+                            <p className="text-[6px] font-black uppercase tracking-widest text-white/30">{isRanked ? 'Copas' : 'Beatz'}</p>
+                            <p className="font-header text-lg font-black text-white">{Number(entry.points ?? 0).toLocaleString('es-VE')}</p>
+                          </div>
+                          <div className="min-w-[4rem] rounded-xl border border-white/10 bg-black/30 px-2 py-1.5">
+                            <p className="text-[6px] font-black uppercase tracking-widest text-white/30">Victorias</p>
+                            <p className="font-header text-lg font-black text-emerald-300">{Number(entry.wins ?? 0)}</p>
+                          </div>
+                          <div className="min-w-[4rem] rounded-xl border border-white/10 bg-black/30 px-2 py-1.5">
+                            <p className="text-[6px] font-black uppercase tracking-widest text-white/30">Derrotas</p>
+                            <p className="font-header text-lg font-black text-rose-300">{Number(entry.losses ?? 0)}</p>
+                          </div>
+                          <div className="min-w-[4rem] rounded-xl border border-white/10 bg-black/30 px-2 py-1.5">
+                            <p className="text-[6px] font-black uppercase tracking-widest text-white/30">Winrate</p>
+                            <p className="font-header text-lg font-black text-cyan-200">{winrate}%</p>
+                          </div>
+                        </div>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </motion.section>
+        )}
+
         {/* --- LEADERBOARD GRID --- */}
-        <motion.section initial="hidden" animate="visible" variants={sectionVariants} className="space-y-6">
+        <motion.section initial="hidden" animate="visible" variants={sectionVariants} className={rankedSystem === 'general' ? 'space-y-6' : 'hidden'}>
           <div className="hidden md:grid grid-cols-12 gap-3 px-8 text-[10px] font-black uppercase tracking-[0.3em] text-white/20 mb-4">
             <div className="col-span-1 text-center">{t.pages.misc.lbRank}</div>
             <div className="col-span-4">{t.pages.misc.lbUser}</div>
@@ -776,7 +979,7 @@ export default function LeaderboardPage() {
         </motion.section>
 
         {/* --- PAGINATION --- */}
-        <div className="flex justify-center items-center gap-4 md:gap-6 pt-12">
+        <div className={`${rankedSystem === 'general' ? 'flex' : 'hidden'} justify-center items-center gap-4 md:gap-6 pt-12`}>
           <button
             type="button"
             onClick={() => setPage((p) => Math.max(1, p - 1))}

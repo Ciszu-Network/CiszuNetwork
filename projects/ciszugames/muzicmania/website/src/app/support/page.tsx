@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import Link from 'next/link';
 import MainLayout from '@/components/templates/MainLayout';
 import QuickDocks from '@/components/molecules/QuickDocks';
-import { Icon, SupportPolicy, useDebugMode, useToast } from '@ciszu/ui';
+import { Icon, IconSelect, SupportPolicy, useDebugMode, useToast } from '@ciszu/ui';
 import { supabase } from '@/config/supabase';
 import { SOCIALS } from '@/config/navigation';
 import { usePageTitle } from '@/lib/usePageTitle';
@@ -415,9 +415,20 @@ export default function SupportPage() {
 
                       <div className="flex flex-col gap-2 sm:flex-row">
                         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar @usuario, asunto o tipo..." className="flex-1 rounded-xl border border-white/10 bg-black/60 px-4 py-2.5 text-[11px] font-bold text-white outline-none focus:border-emerald-400/40" />
-                        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-xl border border-white/10 bg-black/60 px-3 py-2.5 text-[9px] font-bold uppercase text-white">
-                          <option value="">Todos</option><option value="pending">Pendientes</option><option value="open">Abiertos</option><option value="in_progress">En revision</option><option value="closed">Cerrados</option>
-                        </select>
+                        <IconSelect
+                          value={statusFilter}
+                          options={[
+                            { value: '', label: 'Todos', icon: <Icon name="stack" size={11} /> },
+                            { value: 'pending', label: 'Pendientes', icon: <Icon name="clock" size={11} /> },
+                            { value: 'open', label: 'Abiertos', icon: <Icon name="message" size={11} /> },
+                            { value: 'in_progress', label: 'En revisión', icon: <Icon name="refresh" size={11} /> },
+                            { value: 'closed', label: 'Cerrados', icon: <Icon name="check" size={11} /> },
+                          ]}
+                          onChange={setStatusFilter}
+                          ariaLabel="Filtrar tickets por estado"
+                          portal
+                          buttonClassName="!rounded-xl !border-white/10 !bg-black/60 !px-3 !py-2.5 !text-[9px] !text-white"
+                        />
                         <button type="button" onClick={() => void loadStaff()} className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-white/70">
                           <Icon name="search" size={12} /> Filtrar
                         </button>

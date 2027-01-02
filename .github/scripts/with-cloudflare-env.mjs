@@ -99,6 +99,10 @@ if (legacyPublishable) {
 const turnstileOverride = String(process.env.TURNSTILE_SECRET_KEY || '').trim();
 if (turnstileOverride) envMap.TURNSTILE_SECRET_KEY = turnstileOverride;
 
+// Contraseña del perfil restringido (solo Ciszunetwork la declara).
+const profilePasswordOverride = String(process.env.CISZU_PROFILE_PASSWORD || '').trim();
+if (profilePasswordOverride) envMap.CISZU_PROFILE_PASSWORD = profilePasswordOverride;
+
 const envPath = path.resolve(websiteDir, '.env.production.local');
 const quote = (value) => {
   const s = String(value ?? '');

@@ -7,7 +7,7 @@ import QuickDocks from '@/components/molecules/QuickDocks';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useClientI18n } from '@/hooks/useClientI18n';
 import { useAppStore } from '@/store';
-import { ContactForm, InfoHero, SupportPolicy, useToast, CreatorCodeRequestCard } from '@ciszu/ui';
+import { ContactForm, InfoHero, SupportPolicy, useToast } from '@ciszu/ui';
 import PageAmbience from '@/components/layout/PageAmbience';
 import PageReveal from '@/components/layout/PageReveal';
 import { INFO_THEME as THEME } from '@/components/layout/pageTheme';
@@ -170,7 +170,6 @@ export default function ContactPage() {
 
         <PageReveal className="relative mx-auto max-w-3xl">
           <ContactForm site="CiszuBot" />
-          <CreatorCodeRequestCard website="ciszubot" className="mt-4" />
           <SupportPolicy mode="contact" siteName="CiszuBot" className="mt-4" />
         </PageReveal>
 
@@ -188,7 +187,7 @@ export default function ContactPage() {
               </p>
 
               <div className="pt-10 border-t border-white/5 space-y-6">
-                <CopyField label={t.emailPrimaryAria} value="soporte@ciszunetwork.com" icon={I.mail} theme="blue" />
+                <CopyField label={t.emailPrimaryAria} value="ciszunetwork@outlook.com" icon={I.mail} theme="blue" />
                 <CopyField label={t.locationAria} value={t.locationCity} subValue={isEn ? 'Venezuela' : 'Venezuela'} icon={I.map} theme="purple" />
                 <CopyField label={t.whatsappDirectAria} value="+58 412 6858111" subValue="Venezuela" icon={I.phone} theme="green" showWhatsApp={true} />
 
@@ -219,7 +218,7 @@ export default function ContactPage() {
                       </p>
                    </div>
                    <div className="flex flex-wrap justify-center gap-4 pt-8">
-                      <CopyField label={t.emailConsultAria} value="soporte@ciszunetwork.com" icon={I.mail} theme="blue" />
+                      <CopyField label={t.emailConsultAria} value="ciszunetwork@outlook.com" icon={I.mail} theme="blue" />
                       <CopyField label={t.whatsappAria} value="+58 412 6858111" icon={I.phone} theme="green" showWhatsApp={true} />
                    </div>
                 </div>

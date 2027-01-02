@@ -155,7 +155,7 @@ export default function MuzicmaniaDevicesPanel() {
     initial: initialPhoneDraft,
     resetToken: `${user?.id ?? ''}:${phoneLoaded ? '1' : '0'}`,
     storageKey: 'muzic-profile-devices',
-    autoSaveDefault: true,
+    autoSaveDefault: false,
     guardLabel: 'Dispositivos y teléfono',
     save: async (draft) => {
       if (!user?.id) throw new Error(t.pages.profileSettings.toastNoSession);

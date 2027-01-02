@@ -36,6 +36,7 @@
     "./staff-codes": "./src/staffCodes.ts",
     "./pbkdf2": "./src/pbkdf2.ts",
     "./account-links": "./src/accountLinks.ts",
+    "./account-lifecycle": "./src/accountLifecycle.ts",
     "./oauth-messages": "./src/oauthMessages.ts",
     "./service-auth": "./src/serviceAuth.ts",
     "./auth-tickets": "./src/authTickets.ts",
@@ -53,7 +54,8 @@
     "./discounts-server": "./src/discountsServer.ts",
     "./currency": "./src/currency.ts",
     "./api-tokens": "./src/apiTokens.ts",
-    "./api-token-routes": "./src/apiTokenRoutes.ts"
+    "./api-token-routes": "./src/apiTokenRoutes.ts",
+    "./share-qr": "./src/shareQr.ts"
   },
   "scripts": {
     "lint": "tsc --noEmit",

@@ -644,6 +644,51 @@ const CARDS: InfoHelpCard[] = [
     tags: 'bienvenidas despedidas welcome goodbye mensaje canal autorol variables test',
     cta: { label: 'Configurar bienvenidas', href: '/dashboard' },
   },
+  {
+    title: 'Canales contador y stats del servidor',
+    category: 'servidor',
+    icon: 'chart-bar',
+    summary: 'Crea canales de voz que muestran miembros, bots, canales o roles en tiempo real.',
+    detail:
+      'Configura los contadores en el dashboard → Stats del servidor o con cz!counters. Al crear un canal desde el dashboard se guarda automáticamente y el bot lo crea/renombra con su token; si al bot le falta el permiso Gestionar canales verás un modal «Requiere permisos» con el enlace de re-invitación.',
+    steps: [
+      'Abre el dashboard de tu servidor → Stats del servidor.',
+      'Elige el tipo de contador, la plantilla con {counter} y crea el canal (se autoguarda).',
+      'Si falta permiso de Gestionar canales, re-invita al bot desde el modal y reintenta.',
+    ],
+    tags: 'stats contador canales canal voice miembros permisos autoguardar dashboard counters',
+    cta: { label: 'Configurar stats', href: '/dashboard' },
+  },
+  {
+    title: 'Idioma del bot y de la web',
+    category: 'servidor',
+    icon: 'globe',
+    summary: 'Cambia el idioma del servidor al instante con cz!setlang o /setlang.',
+    detail:
+      'El idioma se guarda por servidor y la respuesta de confirmación ya usa el idioma nuevo. El dashboard permite cambiar el idioma de la web entre español Latam/España e inglés US/UK sin recargar.',
+    steps: [
+      'Escribe cz!setlang es o cz!setlang en (también /setlang).',
+      'La confirmación confirma el nuevo idioma y los comandos como hello/help responden en él.',
+      'En la web usa el selector de idioma del menú/panel; se aplica al instante.',
+    ],
+    tags: 'idioma lang setlang language ingles espanol web',
+    cta: { label: 'Ver comandos', href: '/commands' },
+  },
+  {
+    title: 'Tickets, contacto y feedback',
+    category: 'soporte',
+    icon: 'support',
+    summary: 'Abre tickets reales con referencia, seguimiento y aviso por correo.',
+    detail:
+      'La página de Soporte crea un ticket en base de datos, envía el aviso al equipo y te da una referencia; puedes ver la conversación y recibir respuestas por email. Contacto y Feedback usan el mismo pipeline real (sin mailto) con validación de email y campos de país/dispositivo.',
+    steps: [
+      'Entra en Soporte con tu sesión e inicia un ticket con categoría y detalle.',
+      'Guarda la referencia para consultar el hilo en Mis tickets.',
+      'Sin sesión usa Contacto; para sugerencias usa Feedback.',
+    ],
+    tags: 'soporte contacto feedback ticket email referencia seguimiento bug',
+    cta: { label: 'Abrir soporte', href: '/support' },
+  },
 ];
 
 export default function HelpCenter({ theme, lang = 'es-latam' }: { theme: InfoTheme; lang?: string }) {
@@ -717,6 +762,36 @@ export default function HelpCenter({ theme, lang = 'es-latam' }: { theme: InfoTh
           detail: 'For bugs, questions or suggestions, join the Discord support server or open a ticket from the Support page. Include clear steps and screenshots if possible.',
           steps: ['Check the FAQ and documentation first.', 'Join the Discord support server or open a ticket.', 'Describe the issue with the command and server involved.'],
           tags: 'support help bug report discord ticket',
+          cta: { label: 'Open support', href: '/support' },
+        },
+        {
+          title: 'Counter channels and server stats',
+          category: 'servidor',
+          icon: 'chart-bar',
+          summary: 'Create voice channels that show members, bots, channels or roles live.',
+          detail: 'Configure counters in the dashboard → Server stats or with cz!counters. Creating a channel from the dashboard saves automatically and the bot creates/renames it with its token; if Manage Channels is missing you will see a reusable «Permissions required» modal with the re-invite link.',
+          steps: ['Open your server dashboard → Server stats.', 'Pick the counter type, template with {counter} and create the channel (auto-saved).', 'If Manage Channels is missing, re-invite from the modal and retry.'],
+          tags: 'stats counter channels voice members permissions autosave dashboard',
+          cta: { label: 'Configure stats', href: '/dashboard' },
+        },
+        {
+          title: 'Bot and website language',
+          category: 'servidor',
+          icon: 'globe',
+          summary: 'Change the server language instantly with cz!setlang or /setlang.',
+          detail: 'Language is stored per server and the confirmation already uses the new language. The dashboard lets you switch the website language between Latin/Spain Spanish and US/UK English instantly.',
+          steps: ['Type cz!setlang es or cz!setlang en (or /setlang).', 'Confirmation replies in the new language and commands such as hello/help follow it.', 'Use the website language selector in the menu/panel; it applies immediately.'],
+          tags: 'language lang setlang english spanish website',
+          cta: { label: 'View commands', href: '/commands' },
+        },
+        {
+          title: 'Tickets, contact and feedback',
+          category: 'soporte',
+          icon: 'support',
+          summary: 'Open real tickets with a reference, tracking and email notifications.',
+          detail: 'The Support page creates a database ticket, emails the team and returns a reference; you can follow the thread and get replies by email. Contact and Feedback use the same real pipeline (no mailto) with email validation and country/device fields.',
+          steps: ['Sign in and open a ticket from Support with category and details.', 'Keep the reference to follow the thread.', 'Without a session use Contact; for suggestions use Feedback.'],
+          tags: 'support contact feedback ticket email reference tracking bug',
           cta: { label: 'Open support', href: '/support' },
         },
       ]

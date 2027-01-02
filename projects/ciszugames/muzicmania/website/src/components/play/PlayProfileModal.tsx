@@ -1,5 +1,6 @@
 'use client';
 
+import { pluralizeCount } from '@/lib/plural';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Icon,
@@ -257,7 +258,7 @@ export default function PlayProfileModal({
                       <Icon name="calendar" size={10} /> Miembro desde {new Date(profile.created_at).toLocaleDateString('es-VE', { month: 'short', year: 'numeric' })}
                     </span>
                   )}
-                  <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1">{socialStats.followers} seguidores · {socialStats.following} siguiendo</span>
+                  <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1">{pluralizeCount(socialStats.followers, 'seguidor', 'seguidores')} · {pluralizeCount(socialStats.following, 'siguiendo', 'siguiendo')}</span>
                 </div>
                 {socialLinks.length > 0 && (
                   <div className="relative mt-3 flex flex-wrap gap-1.5">

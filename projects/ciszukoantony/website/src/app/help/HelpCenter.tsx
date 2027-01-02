@@ -478,6 +478,37 @@ const CARDS: InfoHelpCard[] = [
     tags: 'términos políticas legal condiciones documentos reglas licencia',
     cta: { label: 'Ver políticas', href: '/policies' },
   },
+  {
+    title: 'Eliminar y recuperar tu CISZU ID',
+    category: 'privacidad',
+    icon: 'shield',
+    summary: 'Suspensión de 15 días, anonimización pública y recuperación con 30 días de bloqueo.',
+    detail:
+      'Eliminar la cuenta desde Danger Zone no borra los datos al instante: la cuenta queda suspendida 15 días, desindexada y mostrada como Deleted Account. Al iniciar sesión dentro del plazo puedes aceptar recuperarla (después no podrás eliminarla en 30 días) o rechazar la recuperación y salir. Pasados los días se invalidan las credenciales y el correo sigue vinculado al UUID para siempre.',
+    steps: [
+      'Entra en Configuración de cuenta → Danger Zone.',
+      'Escribe tu contraseña, tu username exacto dos veces y ELIMINAR.',
+      'Confirma la advertencia final.',
+      'Para volver, inicia sesión antes de 15 días y acepta recuperar la cuenta.',
+    ],
+    tags: 'eliminar cuenta recuperar deleted account uuid suspensión 15 días danger zone',
+    cta: { label: 'Configuración de cuenta', href: '/profile' },
+  },
+  {
+    title: 'Soporte, tickets y feedback',
+    category: 'soporte',
+    icon: 'support',
+    summary: 'Tickets con seguimiento y aviso por email, más contacto y feedback reales.',
+    detail:
+      'Soporte crea un ticket en base de datos, envía la notificación al equipo y te devuelve una referencia para seguir el hilo. Contacto y Feedback comparten el mismo pipeline real (sin mailto) con validaciones, país y dispositivo.',
+    steps: [
+      'Abre Soporte e inicia sesión para abrir un ticket.',
+      'Guarda la referencia para consultar las respuestas.',
+      'Usa Contacto o Feedback para otros asuntos.',
+    ],
+    tags: 'soporte contacto feedback ticket email referencia seguimiento',
+    cta: { label: 'Abrir soporte', href: '/support' },
+  },
 ];
 
 export default function HelpCenter({ theme }: { theme: InfoTheme }) {

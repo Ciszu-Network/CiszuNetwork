@@ -335,9 +335,9 @@ export async function followUser(userId: string, follow = true) {
 
 export async function fileReport(input: {
   target: string;
-  target_type?: 'user' | 'profile' | 'ticket' | 'review' | 'message' | 'score' | 'other';
+  target_type?: 'user' | 'profile' | 'ticket' | 'review' | 'message' | 'score' | 'level' | 'album' | 'artist' | 'publisher' | 'other';
   target_ref?: string | null;
-  reason: 'spam' | 'harassment' | 'hate' | 'nudity' | 'impersonation' | 'cheating' | 'scam' | 'other';
+  reason: 'spam' | 'harassment' | 'hate' | 'nudity' | 'impersonation' | 'cheating' | 'scam' | 'copyright' | 'stolen_content' | 'other';
   explanation: string;
   evidence_url?: string | null;
 }) {

@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import MainLayout from '@/components/templates/MainLayout';
 import Link from 'next/link';
 import { Mail, MessageCircle, ExternalLink, LifeBuoy } from "lucide-react";
-import { SocialIcon, SOCIAL_COLORS, InfoHero, SupportPolicy, type InfoTheme } from '@ciszu/ui';
+import { SocialIcon, SOCIAL_COLORS, InfoHero, SupportPolicy, type InfoTheme , SupportTicketForm } from '@ciszu/ui';
 import { CISZU_NETWORK } from "@/config/site";
 import QuickDocks from "@/components/molecules/QuickDocks";
 import PageAmbience from "@/components/layout/PageAmbience";
@@ -324,99 +324,12 @@ export default function SupportPage() {
                            </div>
                         </div>
 
-                        <form onSubmit={handleSubmit} className="p-8 md:p-10 bg-white/5 border border-white/5 rounded-[3rem] space-y-10">
-                           <div className="space-y-6">
-                             <div className="flex items-center gap-3 border-b border-white/5 pb-2">
-                                <div className="w-4 h-4 text-brand-light">{I.user}</div>
-                                <h3 className="text-sm font-black uppercase tracking-[0.3em] text-white">{t.supportPage.sectionIdentity}</h3>
-                             </div>
-                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div className="space-y-2">
-                                   <label className="text-[9px] font-black uppercase tracking-widest text-white/40 ml-2">{t.supportPage.fieldUsername}</label>
-                                   <input type="text" value={formData.username} onChange={e => setFormData({...formData, username: e.target.value})} className="w-full bg-black/40 border border-white/10 rounded-2xl px-6 py-4 text-white text-sm focus:outline-none focus:border-brand-light transition-all" placeholder={t.supportPage.phUsername} />
-                                </div>
-                                <div className="space-y-2">
-                                   <label className="text-[9px] font-black uppercase tracking-widest text-white/40 ml-2">{t.supportPage.fieldFullName}</label>
-                                   <input type="text" value={formData.firstName} onChange={e => setFormData({...formData, firstName: e.target.value})} className="w-full bg-black/40 border border-white/10 rounded-2xl px-6 py-4 text-white text-sm focus:outline-none focus:border-brand-light transition-all" placeholder={t.supportPage.phFullName} />
-                                </div>
-                             </div>
-                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div className="space-y-2">
-                                   <label className="text-[9px] font-black uppercase tracking-widest text-white/40 ml-2">{t.supportPage.fieldLastName}</label>
-                                   <input type="text" value={formData.lastName} onChange={e => setFormData({...formData, lastName: e.target.value})} className="w-full bg-black/40 border border-white/10 rounded-2xl px-6 py-4 text-white text-sm focus:outline-none focus:border-brand-light transition-all" placeholder={t.supportPage.phLastName} />
-                                </div>
-                                <div className="space-y-2">
-                                   <label className="text-[9px] font-black uppercase tracking-widest text-white/40 ml-2">{t.supportPage.fieldEmail}</label>
-                                   <input type="email" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} className="w-full bg-black/40 border border-white/10 rounded-2xl px-6 py-4 text-white text-sm focus:outline-none focus:border-brand-light transition-all" placeholder={t.supportPage.phEmail} />
-                                </div>
-                             </div>
-                           </div>
-
-                           <div className="space-y-6 pt-4">
-                             <div className="flex items-center gap-3 border-b border-white/5 pb-2">
-                                <div className="w-4 h-4 text-brand-accent">{I.tag}</div>
-                                <h3 className="text-sm font-black uppercase tracking-[0.3em] text-white">{t.supportPage.sectionNature}</h3>
-                             </div>
-                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div className="space-y-2">
-                                   <label className="text-[9px] font-black uppercase tracking-widest text-white/40 ml-2">{t.supportPage.fieldContactType}</label>
-                                   <select value={formData.contactType} onChange={e => setFormData({...formData, contactType: e.target.value})} className="w-full bg-black/40 border border-white/10 rounded-2xl px-6 py-4 text-white text-sm focus:outline-none focus:border-brand-light transition-all">
-                                      {CONTACT_TYPES.map(c => <option key={c} value={c}>{c}</option>)}
-                                   </select>
-                                </div>
-                                <div className="space-y-2">
-                                   <label className="text-[9px] font-black uppercase tracking-widest text-white/40 ml-2">{t.supportPage.fieldRegion}</label>
-                                   <div className="relative">
-                                      <select value={formData.region} onChange={e => setFormData({...formData, region: e.target.value})} className="w-full bg-black/40 border border-white/10 rounded-2xl pl-12 pr-6 py-4 text-white text-sm focus:outline-none focus:border-brand-light transition-all">
-                                         {REGIONS.map(r => <option key={r.code} value={r.code}>{r.name}</option>)}
-                                      </select>
-                                      <div className="absolute left-4 top-1/2 -translate-y-1/2">
-                                         <FlagIcon code={formData.region} className="w-5 h-4" />
-                                      </div>
-                                   </div>
-                                </div>
-                             </div>
-                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div className="space-y-2">
-                                   <label className="text-[9px] font-black uppercase tracking-widest text-white/40 ml-2">{t.supportPage.fieldCategory}</label>
-                                   <select value={formData.category} onChange={e => setFormData({...formData, category: e.target.value, subCategory: Object.values(CATEGORIES)[0][0]})} className="w-full bg-black/40 border border-white/10 rounded-2xl px-6 py-4 text-white text-sm focus:outline-none focus:border-brand-light transition-all">
-                                      {Object.keys(CATEGORIES).map(c => <option key={c} value={c}>{c}</option>)}
-                                   </select>
-                                </div>
-                                <div className="space-y-2">
-                                   <label className="text-[9px] font-black uppercase tracking-widest text-white/40 ml-2">{t.supportPage.fieldSubCategory}</label>
-                                   <select value={formData.subCategory} onChange={e => setFormData({...formData, subCategory: e.target.value})} className="w-full bg-black/40 border border-white/10 rounded-2xl px-6 py-4 text-white text-sm focus:outline-none focus:border-brand-light transition-all">
-                                      {CATEGORIES[formData.category as keyof typeof CATEGORIES]?.map(s => <option key={s} value={s}>{s}</option>)}
-                                   </select>
-                                </div>
-                             </div>
-                           </div>
-
-                           <div className="space-y-6 pt-4">
-                             <div className="flex items-center gap-3 border-b border-white/5 pb-2">
-                                <div className="w-4 h-4 text-brand-light">{I.msg}</div>
-                                <h3 className="text-sm font-black uppercase tracking-[0.3em] text-white">{t.supportPage.sectionDetails}</h3>
-                             </div>
-                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div className="space-y-2">
-                                   <label className="text-[9px] font-black uppercase tracking-widest text-white/40 ml-2">{t.supportPage.fieldPhone}</label>
-                                   <input type="tel" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} className="w-full bg-black/40 border border-white/10 rounded-2xl px-6 py-4 text-white text-sm focus:outline-none focus:border-brand-light transition-all" placeholder={t.supportPage.phPhone} />
-                                </div>
-                                <div className="space-y-2">
-                                   <label className="text-[9px] font-black uppercase tracking-widest text-white/40 ml-2">{t.supportPage.fieldDevice}</label>
-                                   <input type="text" value={formData.device} onChange={e => setFormData({...formData, device: e.target.value})} className="w-full bg-black/40 border border-white/10 rounded-2xl px-6 py-4 text-white text-sm focus:outline-none focus:border-brand-light transition-all" placeholder={t.supportPage.phDevice} />
-                                </div>
-                             </div>
-                             <div className="space-y-2">
-                                <label className="text-[9px] font-black uppercase tracking-widest text-white/40 ml-2">{t.supportPage.fieldMessage}</label>
-                                <textarea value={formData.message} onChange={e => setFormData({...formData, message: e.target.value})} rows={5} className="w-full bg-black/40 border border-white/10 rounded-2xl px-6 py-4 text-white text-sm focus:outline-none focus:border-brand-light transition-all resize-none" placeholder={t.supportPage.phMessage} />
-                             </div>
-                           </div>
-
-                           <button type="submit" disabled={submitting} className="w-full py-5 bg-brand-light text-black font-black uppercase text-xs tracking-[0.2em] rounded-2xl hover:shadow-lg hover:shadow-brand-light/20 transition-all disabled:opacity-50 flex items-center justify-center gap-3">
-                              <div className="w-5 h-5">{I.send}</div> {submitting ? t.supportPage.submitting : t.supportPage.submit}
-                           </button>
-                        </form>
+                        <SupportTicketForm
+                           site="Ciszu Network"
+                           getToken={getSupportToken}
+                           defaultProfile={{ username: user?.username, displayName: user?.display_name, email: user?.email }}
+                           onCreated={() => { setTicketRefresh((value) => value + 1); void fetchUserAndTickets(); setActiveTab('list'); }}
+                        />
                      </>
                    )}
                   </motion.div>

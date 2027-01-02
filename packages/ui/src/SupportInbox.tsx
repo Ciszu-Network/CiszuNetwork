@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './Icon';
+import { IconSelect } from './IconSelect';
 import { useToast } from './Toast';
 import ProfileAvatar from './ProfileAvatar';
 
@@ -282,17 +283,20 @@ export function SupportInbox({
               placeholder="Buscar @usuario, asunto o tipo..."
               className="min-w-[180px] flex-1 rounded-xl border border-white/10 bg-black/50 px-4 py-2.5 text-[11px] font-bold text-white outline-none placeholder:text-white/25 focus:border-emerald-400/40"
             />
-            <select
+            <IconSelect
               value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
-              className="rounded-xl border border-white/10 bg-black/60 px-3 py-2.5 text-[9px] font-bold uppercase text-white"
-            >
-              <option value="">Todos</option>
-              <option value="pending">Pendientes</option>
-              <option value="open">Abiertos</option>
-              <option value="in_progress">En revision</option>
-              <option value="closed">Cerrados</option>
-            </select>
+              options={[
+                { value: '', label: 'Todos', icon: <Icon name="message-square" size={11} /> },
+                { value: 'pending', label: 'Pendientes', icon: <Icon name="clock" size={11} /> },
+                { value: 'open', label: 'Abiertos', icon: <Icon name="message-square" size={11} /> },
+                { value: 'in_progress', label: 'En revisión', icon: <Icon name="refresh" size={11} /> },
+                { value: 'closed', label: 'Cerrados', icon: <Icon name="check" size={11} /> },
+              ]}
+              onChange={setStatusFilter}
+              ariaLabel="Filtrar tickets por estado"
+              portal
+              buttonClassName="!rounded-xl !border-white/10 !bg-black/60 !px-3 !py-2.5 !text-[9px] !text-white"
+            />
             <button type="button" onClick={() => void load('staff')} className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-white/70">
               <Icon name="search" size={12} /> Filtrar
             </button>
@@ -588,19 +592,35 @@ function SupportThread({
             )}
             {staffControls ? (
               <>
-                <select value={ticket.status} disabled={busy} onChange={(event) => void patch({ status: event.target.value })} className="rounded-lg border border-white/10 bg-black/60 px-2 py-1.5 text-[9px] font-bold uppercase text-white">
-                  <option value="pending">Pendiente</option>
-                  <option value="open">Abierto</option>
-                  <option value="in_progress">En revision</option>
-                  <option value="closed">Cerrado</option>
-                  <option value="cancelled">Cancelado</option>
-                </select>
-                <select value={ticket.priority} disabled={busy} onChange={(event) => void patch({ priority: event.target.value })} className="rounded-lg border border-white/10 bg-black/60 px-2 py-1.5 text-[9px] font-bold uppercase text-white">
-                  <option value="low">Baja</option>
-                  <option value="normal">Normal</option>
-                  <option value="high">Alta</option>
-                  <option value="critical">Critica</option>
-                </select>
+                <IconSelect
+                  value={ticket.status}
+                  options={[
+                    { value: 'pending', label: 'Pendiente', icon: <Icon name="clock" size={11} /> },
+                    { value: 'open', label: 'Abierto', icon: <Icon name="message-square" size={11} /> },
+                    { value: 'in_progress', label: 'En revisión', icon: <Icon name="refresh" size={11} /> },
+                    { value: 'closed', label: 'Cerrado', icon: <Icon name="check" size={11} /> },
+                    { value: 'cancelled', label: 'Cancelado', icon: <Icon name="close" size={11} /> },
+                  ]}
+                  onChange={(value) => { if (!busy) void patch({ status: value }); }}
+                  ariaLabel="Estado del ticket"
+                  disabled={busy}
+                  portal
+                  buttonClassName="!rounded-lg !border-white/10 !bg-black/60 !px-2 !py-1.5 !text-[9px] !text-white"
+                />
+                <IconSelect
+                  value={ticket.priority}
+                  options={[
+                    { value: 'low', label: 'Baja', icon: <Icon name="arrow-back" size={11} /> },
+                    { value: 'normal', label: 'Normal', icon: <Icon name="clock" size={11} /> },
+                    { value: 'high', label: 'Alta', icon: <Icon name="bolt" size={11} /> },
+                    { value: 'critical', label: 'Crítica', icon: <Icon name="flame" size={11} /> },
+                  ]}
+                  onChange={(value) => { if (!busy) void patch({ priority: value }); }}
+                  ariaLabel="Prioridad del ticket"
+                  disabled={busy}
+                  portal
+                  buttonClassName="!rounded-lg !border-white/10 !bg-black/60 !px-2 !py-1.5 !text-[9px] !text-white"
+                />
               </>
             ) : !closed ? (
               <button type="button" disabled={busy} onClick={() => void patch({ status: 'closed' })} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-emerald-300">

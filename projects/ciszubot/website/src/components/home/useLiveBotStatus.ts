@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { BOT_STATUS_SELECT, type BotStatus } from '@/lib/botStatus';
+import { BOT_STATUS_SELECT, setServerClockOffset, type BotStatus } from '@/lib/botStatus';
 
 const SB_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://obwzzmbvkrcscqwptlqo.supabase.co';
 const SB_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
@@ -37,6 +37,7 @@ export default function useLiveBotStatus(initial: BotStatus | null): BotStatus |
           }
         );
         if (!res.ok) return;
+        setServerClockOffset(res.headers.get('date'));
         const rows = (await res.json()) as BotStatus[];
         if (!cancelled && Array.isArray(rows) && rows[0]) setStatus(rows[0]);
       } catch {
@@ -45,12 +46,19 @@ export default function useLiveBotStatus(initial: BotStatus | null): BotStatus |
     };
 
     load();
-    const interval = window.setInterval(() => {
+    const refreshIfVisible = () => {
       if (document.visibilityState === 'visible') void load();
-    }, 300000);
+    };
+    const interval = window.setInterval(refreshIfVisible, 60_000);
+    document.addEventListener('visibilitychange', refreshIfVisible);
+    window.addEventListener('focus', refreshIfVisible);
+    window.addEventListener('online', refreshIfVisible);
     return () => {
       cancelled = true;
       window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', refreshIfVisible);
+      window.removeEventListener('focus', refreshIfVisible);
+      window.removeEventListener('online', refreshIfVisible);
     };
   }, []);
 

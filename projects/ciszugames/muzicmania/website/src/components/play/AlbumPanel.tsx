@@ -13,6 +13,7 @@ import {
 } from '@/lib/communityTypes';
 import type { CustomLevelSummary } from '@/lib/editor/editorModel';
 import { TRACKS_DATA } from '@/data/tracks';
+import { normalizeUnlockInstruction, normalizeUnlockRequirements } from '@/lib/albums/albumMode';
 import { trackCover } from '@/utils/musicAssets';
 import {
   UNDECLARED_UPLOADER,
@@ -83,6 +84,7 @@ async function errorText(response: Response) {
       already_owner: 'Ese usuario ya es el creador del álbum.',
       file_too_large: 'El archivo es demasiado grande.',
       invalid_file_type: 'Tipo de archivo no permitido.',
+      unlock_inconsistency: data.message ?? 'Inconsistencia grave: dependencia circular de desbloqueo.',
       forbidden: 'No tienes permiso para hacer esto.',
       unauthorized: 'Inicia sesión para continuar.',
     };
@@ -148,6 +150,14 @@ export default function AlbumPanel({ userId, albums, loading, onRefresh, onCreat
   const [description, setDescription] = useState('');
   const [visibility, setVisibility] = useState<AlbumVisibility>('closed_public');
   const [coverUrl, setCoverUrl] = useState('');
+  const [explicitOrder, setExplicitOrder] = useState(false);
+  const [unlockByOrder, setUnlockByOrder] = useState(false);
+  const [unlockAlbums, setUnlockAlbums] = useState<string[]>([]);
+  const [unlockTracks, setUnlockTracks] = useState<string[]>([]);
+  const [unlockPremium, setUnlockPremium] = useState(false);
+  const [unlockMinXp, setUnlockMinXp] = useState('');
+  const [unlockMinLevel, setUnlockMinLevel] = useState('');
+  const [unlockTags, setUnlockTags] = useState('');
   const [coverUploading, setCoverUploading] = useState(false);
   const [coverDesignerOpen, setCoverDesignerOpen] = useState(false);
   const [formError, setFormError] = useState('');
@@ -200,6 +210,14 @@ export default function AlbumPanel({ userId, albums, loading, onRefresh, onCreat
     setDescription('');
     setVisibility('closed_public');
     setCoverUrl('');
+    setExplicitOrder(false);
+    setUnlockByOrder(false);
+    setUnlockAlbums([]);
+    setUnlockTracks([]);
+    setUnlockPremium(false);
+    setUnlockMinXp('');
+    setUnlockMinLevel('');
+    setUnlockTags('');
     setFormError('');
     setFormOpen(true);
   }, [toast, userId]);
@@ -215,6 +233,16 @@ export default function AlbumPanel({ userId, albums, loading, onRefresh, onCreat
     setDescription(album.description ?? '');
     setVisibility(album.visibility);
     setCoverUrl(album.cover_url ?? '');
+    setExplicitOrder(album.explicit_order === true);
+    setUnlockByOrder(album.unlock_by_order === true);
+    const reqs = normalizeUnlockRequirements(album.unlock_requirements);
+    setUnlockAlbums(reqs.albums ?? []);
+    setUnlockTracks(reqs.tracks ?? []);
+    const instruction = normalizeUnlockInstruction(album.unlock_by_instruction);
+    setUnlockPremium(instruction.requirePremium === true);
+    setUnlockMinXp(instruction.minXp ? String(instruction.minXp) : '');
+    setUnlockMinLevel(instruction.minLevel ? String(instruction.minLevel) : '');
+    setUnlockTags((instruction.tags ?? []).join(', '));
     setFormError('');
     setFormOpen(true);
   };
@@ -256,6 +284,15 @@ export default function AlbumPanel({ userId, albums, loading, onRefresh, onCreat
         description: description.trim(),
         visibility,
         cover_url: coverUrl.trim() || null,
+        explicit_order: explicitOrder,
+        unlock_by_order: explicitOrder ? true : unlockByOrder,
+        unlock_requirements: normalizeUnlockRequirements({ albums: unlockAlbums, tracks: unlockTracks }),
+        unlock_by_instruction: normalizeUnlockInstruction({
+          requirePremium: unlockPremium || undefined,
+          minXp: Number(unlockMinXp) > 0 ? Number(unlockMinXp) : undefined,
+          minLevel: Number(unlockMinLevel) > 0 ? Number(unlockMinLevel) : undefined,
+          tags: unlockTags.split(',').map((tag) => tag.trim().toLowerCase()).filter(Boolean),
+        }),
       };
       const response = await apiFetch(editing ? `/api/albums/${editing.id}` : '/api/albums', {
         method: editing ? 'PATCH' : 'POST',
@@ -348,7 +385,19 @@ export default function AlbumPanel({ userId, albums, loading, onRefresh, onCreat
                   {communityProfileName(album.owner)} · {album.level_count} nivel{album.level_count === 1 ? '' : 'es'} · {album.member_count} invitado{album.member_count === 1 ? '' : 's'}
                 </p>
               </div>
-              <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${meta.style}`}>{meta.short}</span>
+              <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+                <span className={`rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${meta.style}`}>{meta.short}</span>
+                {album.explicit_order && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/35 bg-amber-400/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-amber-200">
+                    <Icon name="lock" size={9} /> Orden explícito
+                  </span>
+                )}
+                {album.unlock_by_order && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-cyan-300/35 bg-cyan-400/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-cyan-200">
+                    <Icon name="lock" size={9} /> Desbloqueo por orden
+                  </span>
+                )}
+              </div>
             </div>
             <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-white/45">{album.description || 'Sin descripción.'}</p>
             <p className="mt-1 text-[8px] font-bold uppercase tracking-widest text-white/25">{meta.description}</p>
@@ -456,6 +505,16 @@ export default function AlbumPanel({ userId, albums, loading, onRefresh, onCreat
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-header text-2xl font-black uppercase text-white">{detailAlbum.name}</h3>
                   <span className={`rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-widest ${albumVisibilityMeta(detailAlbum.visibility).style}`}>{albumVisibilityMeta(detailAlbum.visibility).label}</span>
+                  {detailAlbum.explicit_order && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/35 bg-amber-400/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-amber-200">
+                      <Icon name="lock" size={9} /> Orden explícito
+                    </span>
+                  )}
+                  {detailAlbum.unlock_by_order && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-cyan-300/35 bg-cyan-400/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-cyan-200">
+                      <Icon name="lock" size={9} /> Desbloqueo por orden
+                    </span>
+                  )}
                 </div>
                 <p className="mt-1 text-[9px] font-bold uppercase tracking-widest text-white/35">Creador: {communityProfileName(detailAlbum.owner)} · {detailAlbum.level_count} niveles · {detailAlbum.member_count} invitados</p>
                 <p className="mt-2 text-xs leading-relaxed text-white/60">{detailAlbum.description || 'Sin descripción.'}</p>
@@ -579,6 +638,112 @@ export default function AlbumPanel({ userId, albums, loading, onRefresh, onCreat
                       <span className="mt-1 block text-[8px] leading-snug text-white/40">{option.description}</span>
                     </button>
                   ))}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3 space-y-2.5">
+                <label className="flex items-start justify-between gap-2 rounded-lg border border-white/10 bg-black/30 px-2.5 py-2 text-[8px] font-black uppercase tracking-widest text-white/65">
+                  <span className="flex items-start gap-2">
+                    <Icon name="lock" size={12} className="mt-0.5 shrink-0 text-amber-300" />
+                    <span>
+                      Orden explícito
+                      <span className="mt-0.5 block text-[7px] font-bold normal-case tracking-normal text-white/35">El publicador fija el orden de los tracks y el jugador no puede reordenarlos ni usar aleatorio.</span>
+                    </span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={explicitOrder}
+                    onChange={(event) => {
+                      const checked = event.target.checked;
+                      setExplicitOrder(checked);
+                      if (checked) setUnlockByOrder(true);
+                    }}
+                    className="mt-0.5 h-4 w-4 accent-amber-400"
+                  />
+                </label>
+                {explicitOrder && (
+                  <div className="rounded-lg border border-cyan-300/25 bg-cyan-400/[0.05] p-2.5 space-y-2">
+                    <label className="flex items-center justify-between gap-2 text-[8px] font-black uppercase tracking-widest text-cyan-100/80">
+                      <span className="inline-flex items-center gap-1.5"><Icon name="lock" size={11} /> Desbloqueo por orden</span>
+                      <input type="checkbox" checked={unlockByOrder} onChange={(event) => setUnlockByOrder(event.target.checked)} className="h-3.5 w-3.5 accent-cyan-400" />
+                    </label>
+                    <p className="text-[7px] font-bold uppercase tracking-widest text-cyan-100/45">El jugador debe completar los requisitos seleccionados para terminar este álbum.</p>
+                  </div>
+                )}
+                {!explicitOrder && (
+                  <label className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-black/30 px-2.5 py-2 text-[8px] font-black uppercase tracking-widest text-white/55">
+                    <span className="inline-flex items-center gap-1.5"><Icon name="lock" size={11} /> Desbloqueo por orden</span>
+                    <input type="checkbox" checked={unlockByOrder} onChange={(event) => setUnlockByOrder(event.target.checked)} className="h-3.5 w-3.5 accent-cyan-400" />
+                  </label>
+                )}
+                {unlockByOrder && (
+                  <div className="space-y-2 rounded-lg border border-white/10 bg-black/25 p-2.5">
+                    <p className="text-[7px] font-black uppercase tracking-widest text-white/45">Álbumes requisito · multiselección</p>
+                    <div className="max-h-28 space-y-1 overflow-y-auto custom-scrollbar">
+                      {[
+                        ...albums.map((album) => ({ value: `community:${album.id}`, label: album.name })),
+                        ...Array.from(new Set(TRACKS_DATA.map((track) => track.album).filter(Boolean))).map((albumName) => ({ value: `official:${albumName}`, label: albumName })),
+                      ].map((option) => {
+                        const checked = unlockAlbums.includes(option.value);
+                        return (
+                          <button
+                            key={option.value}
+                            type="button"
+                            onClick={() => setUnlockAlbums((current) => checked ? current.filter((item) => item !== option.value) : [...current, option.value])}
+                            className={`flex w-full items-center gap-2 rounded-md border px-2 py-1 text-left text-[8px] font-bold transition ${checked ? 'border-cyan-300/45 bg-cyan-400/10 text-cyan-100' : 'border-white/5 bg-black/20 text-white/45 hover:text-white'}`}
+                          >
+                            <span className={`grid h-3 w-3 shrink-0 place-items-center rounded border ${checked ? 'border-cyan-300 bg-cyan-300 text-black' : 'border-white/25'}`}>{checked && <Icon name="check" size={8} />}</span>
+                            <Icon name="stack" size={10} />
+                            <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="text-[7px] font-black uppercase tracking-widest text-white/45">Tracks requisito · multiselección</p>
+                    <div className="max-h-28 space-y-1 overflow-y-auto custom-scrollbar">
+                      {[
+                        ...TRACKS_DATA.map((track) => ({ value: track.id, label: `${track.name} · Oficial` })),
+                        ...detailLevels.map((level) => ({ value: `community_${level.id}`, label: `${level.title} · Comunidad` })),
+                        ...unlockTracks.filter((value) => !TRACKS_DATA.some((track) => track.id === value) && !detailLevels.some((level) => `community_${level.id}` === value)).map((value) => ({ value, label: value })),
+                      ].map((option) => {
+                        const checked = unlockTracks.includes(option.value);
+                        return (
+                          <button
+                            key={option.value}
+                            type="button"
+                            onClick={() => setUnlockTracks((current) => checked ? current.filter((item) => item !== option.value) : [...current, option.value])}
+                            className={`flex w-full items-center gap-2 rounded-md border px-2 py-1 text-left text-[8px] font-bold transition ${checked ? 'border-fuchsia-300/45 bg-fuchsia-400/10 text-fuchsia-100' : 'border-white/5 bg-black/20 text-white/45 hover:text-white'}`}
+                          >
+                            <span className={`grid h-3 w-3 shrink-0 place-items-center rounded border ${checked ? 'border-fuchsia-300 bg-fuchsia-300 text-black' : 'border-white/25'}`}>{checked && <Icon name="check" size={8} />}</span>
+                            <Icon name="music" size={10} />
+                            <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="text-[7px] leading-relaxed text-rose-300/70">Si los requisitos crean una dependencia circular con este álbum u otros niveles, se mostrará una inconsistencia grave y no se permitirá guardar.</p>
+                  </div>
+                )}
+                <div className="space-y-2 rounded-lg border border-white/10 bg-black/25 p-2.5">
+                  <p className="inline-flex items-center gap-1.5 text-[7px] font-black uppercase tracking-widest text-white/50"><Icon name="sparkles" size={10} /> Desbloqueo por instrucción (cualquiera puede configurarlo)</p>
+                  <label className="flex items-center justify-between gap-2 text-[8px] font-bold uppercase tracking-widest text-white/55">
+                    <span>Requiere cuenta Premium</span>
+                    <input type="checkbox" checked={unlockPremium} onChange={(event) => setUnlockPremium(event.target.checked)} className="h-3.5 w-3.5 accent-amber-400" />
+                  </label>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <label className="block text-[7px] font-black uppercase tracking-widest text-white/45">
+                      XP mínima
+                      <input type="number" min={0} value={unlockMinXp} onChange={(event) => setUnlockMinXp(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-black/40 px-2 py-1.5 text-[10px] font-bold text-white outline-none focus:border-cyan-300/50" placeholder="0" />
+                    </label>
+                    <label className="block text-[7px] font-black uppercase tracking-widest text-white/45">
+                      Nivel mínimo
+                      <input type="number" min={0} value={unlockMinLevel} onChange={(event) => setUnlockMinLevel(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-black/40 px-2 py-1.5 text-[10px] font-bold text-white outline-none focus:border-cyan-300/50" placeholder="0" />
+                    </label>
+                  </div>
+                  <label className="block text-[7px] font-black uppercase tracking-widest text-white/45">
+                    Etiquetas de cuenta requeridas (coma)
+                    <input type="text" value={unlockTags} onChange={(event) => setUnlockTags(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-black/40 px-2 py-1.5 text-[10px] font-bold text-white outline-none focus:border-cyan-300/50" placeholder="premium, verificado" />
+                  </label>
                 </div>
               </div>
 

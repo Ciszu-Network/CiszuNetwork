@@ -58,7 +58,7 @@ export async function POST(request: Request) {
     const admin = adminClient() as any;
 
     // Permitir @username además del UUID desde panel staff/CLI.
-    if (targetId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId)) {
+    if (!hasCategory && targetId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId)) {
       const resolved = await resolveProfileByIdentifier(admin, targetId);
       if (!resolved?.id) {
         return NextResponse.json({ success: false, error: 'Usuario no encontrado.' }, { status: 404 });

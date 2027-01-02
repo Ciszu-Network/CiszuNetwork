@@ -187,6 +187,7 @@ export function AccountSettingsSections({
   const [elevatedUntil, setElevatedUntil] = useState<number | null>(null);
   const [delPw, setDelPw] = useState('');
   const [delUser, setDelUser] = useState('');
+  const [delUserConfirm, setDelUserConfirm] = useState('');
   const [delPhrase, setDelPhrase] = useState('');
   const [delOpen, setDelOpen] = useState(false);
   const [delBusy, setDelBusy] = useState(false);
@@ -508,8 +509,13 @@ export function AccountSettingsSections({
 
   const validateDeletion = () => {
     setDelMsg(null);
-    if (!delPw || !delUser.trim() || delPhrase.trim().toUpperCase() !== 'ELIMINAR') {
+    const username = delUser.trim();
+    if (!delPw || !username || delPhrase.trim().toUpperCase() !== 'ELIMINAR') {
       setDelMsg('Completa contraseña, tu usuario exacto y escribe ELIMINAR.');
+      return false;
+    }
+    if (!delUserConfirm.trim() || delUserConfirm.trim().toLowerCase() !== username.toLowerCase()) {
+      setDelMsg('Repite tu nombre de usuario exacto: no coincide.');
       return false;
     }
     return true;
@@ -534,7 +540,7 @@ export function AccountSettingsSections({
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ password: delPw, username: delUser.trim(), phrase: delPhrase }),
+        body: JSON.stringify({ password: delPw, username: delUser.trim(), username_confirm: delUserConfirm.trim(), phrase: delPhrase }),
       });
       const result = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
       if (!res.ok || result.success !== true) {
@@ -573,7 +579,7 @@ export function AccountSettingsSections({
     initial: initialDraft,
     resetToken: `${user?.id ?? ''}:${settingsLoaded ? '1' : '0'}:${view}`,
     storageKey: `ciszu-account-save:${site}`,
-    autoSaveDefault: true,
+    autoSaveDefault: view !== 'privacy' && view !== 'security',
     guardLabel: `Configuración de cuenta · ${siteName}`,
     save: async (draft, baseline) => {
       const cleanName = draft.displayName.trim();
@@ -1221,7 +1227,10 @@ build: ${typeof window !== 'undefined' ? window.location.host : ''}`}
               />
             </Field>
             <Field label="Escribe tu nombre de usuario exacto">
-              <input className={inputCls} value={delUser} onChange={(e) => setDelUser(e.target.value)} />
+              <input className={inputCls} value={delUser} onChange={(e) => setDelUser(e.target.value)} autoComplete="off" />
+            </Field>
+            <Field label="Repite tu nombre de usuario exacto">
+              <input className={inputCls} value={delUserConfirm} onChange={(e) => setDelUserConfirm(e.target.value)} autoComplete="off" />
             </Field>
             <Field label="Escribe ELIMINAR para confirmar (advertencia final)">
               <input

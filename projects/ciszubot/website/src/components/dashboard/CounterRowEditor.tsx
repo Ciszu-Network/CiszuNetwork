@@ -70,6 +70,8 @@ interface Props {
   hasGuildData: boolean;
   disabled?: boolean;
   onChange: (next: CounterRow) => void;
+  /** Si existe, se llama al crear el canal para autoguardar de inmediato. */
+  onCreated?: (next: CounterRow) => void;
   onRemove: () => void;
   /** Crea un canal de voz en Discord y devuelve el id del canal nuevo. */
   onCreate: (name: string) => Promise<string | null>;
@@ -83,6 +85,7 @@ export default function CounterRowEditor({
   hasGuildData,
   disabled = false,
   onChange,
+  onCreated,
   onRemove,
   onCreate,
 }: Props) {
@@ -110,7 +113,9 @@ export default function CounterRowEditor({
     try {
       const id = await onCreate(renderCounterTemplate(template, sample));
       if (id) {
-        onChange({ ...row, channel_id: id, template });
+        const next = { ...row, channel_id: id, template };
+        if (onCreated) onCreated(next);
+        else onChange(next);
         setOpenCreate(false);
       }
     } finally {

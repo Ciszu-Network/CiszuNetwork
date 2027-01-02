@@ -339,6 +339,30 @@ const FAQS: InfoFaqItem[] = [
     a: 'Cada sección tiene un botón «?» (QuickHelp): al pasar el cursor muestra los comandos de esa opción y para qué sirven. Además, al pie de cada sección hay una zona de información con la misma lista. Así no necesitas ir a la página de comandos para configurar algo.',
     tags: 'dashboard quickhelp ayuda comandos interrogacion tooltip secciones',
   },
+  {
+    category: 'dashboard',
+    q: '¿Cómo funcionan los canales contador (stats del servidor)?',
+    a: 'Los configuras en Dashboard → Stats del servidor o con cz!counters. Al crear un canal desde el dashboard se guarda automáticamente y el bot lo crea/renombra con su token; si falta el permiso Gestionar canales aparece el modal reutilizable «Requiere permisos» con el enlace para re-invitar.',
+    tags: 'stats contador canales canal stats servidor dashboard permisos autoguardar counters',
+  },
+  {
+    category: 'dashboard',
+    q: '¿Por qué a veces aparece que el bot está desconectado?',
+    a: 'El bot envía un heartbeat cada 60 segundos y la web lo consulta en el mismo intervalo (además de refrescar al volver a la pestaña). Se toleran hasta 5 minutos sin latido y se corrige el desfase de reloj con la hora del servidor para evitar falsos positivos.',
+    tags: 'desconectado offline heartbeat estado falso positivo timeout',
+  },
+  {
+    category: 'dashboard',
+    q: '¿Cómo cambio el idioma del bot y de la web?',
+    a: 'En Discord usa /setlang o cz!setlang es|en: la respuesta de confirmación ya usa el nuevo idioma y comandos como hello o help lo aplican al instante. En la web, el selector de idioma del menú o del panel cambia entre español Latam/España e inglés US/UK sin recargar.',
+    tags: 'idioma lang setlang language ingles espanol web',
+  },
+  {
+    category: 'soporte',
+    q: '¿Cómo abro un ticket o envío feedback?',
+    a: 'En Soporte (con sesión iniciada) abres un ticket real con categoría, seguimiento, referencia y aviso por correo al equipo y a ti. Contacto y Feedback usan el mismo pipeline real (sin abrir el cliente de correo) con validaciones y campos de país/dispositivo.',
+    tags: 'ticket soporte contacto feedback correo email referencia seguimiento',
+  },
 ];
 
 const TOPICS: InfoCardItem[] = [

@@ -1240,3 +1240,20 @@ _Última revisión: 1 ene 2027._
 
 _Última revisión: 1 ene 2027._
 
+
+## Historial — Sesión 2 ene 2027 (MuzicMania: álbum gauntlet, ranked, privacidad y menciones)
+
+- **Implementado (sin commit/deploy):** modo álbum/gauntlet con modal selector, panel de detalle, quickplay doble, configuración de paciencia/sanidad y multi-álbum en salas; desbloqueos por orden/instrucción con validación de ciclos; mini reproductor rediseñado con autoplay/descarga/editor; ranked multijugador (divisiones/tiers, recompensas, modos/equipos, anti-cheat/compensación, roadmap/recompensa y leaderboard Ranked/Casual con filtros); perfil con ranked, privacidad granular, niveles publicados/artista y menciones de artista; menú 3 puntos y denuncias ampliadas; autoguardado desactivado en privacidad/seguridad; nuevos logros ranked.
+- **Datos/migraciones aplicadas:** `20270103000001` (álbum/ranked/menciones), `20270103000002` (columnas salas ranked, sanciones/compensaciones), `20270103000003` (privacidad ranked), `20270103000004` (categorías de denuncia); badge_definitions y `refresh_user_badges` actualizados para ranked y menciones verificadas.
+- **Validación:** `tsc` website + `@ciszu/ui`, ESLint focalizado y `build:vinext` verdes. Próximo paso: revisar en vivo y commitear/desplegar cuando Ciszuko lo autorice.
+
+_Última revisión: 2 ene 2027._
+
+## Historial — Sesión 2 ene 2027 (TODOs MuzicMania/CiszuBot/Ciszu; cuenta, testing, perfil y soporte)
+
+- **Cuenta CISZU ID:** ciclo de eliminación de 15 días con respaldo multiesquema, anonimización Deleted Account, revocación de sesiones, finalización de credenciales/sesiones/service_credentials, recuperación restauradora con 30 días de bloqueo, reclaim con UUID/correo y credenciales nuevas; login detecta suspensión y muestra recuperación; modal de ban/mute incluye anticheat; cierre remoto por rango en web y devcon con categorías admin+.
+- **Testing accounts:** creación real en `auth.users` + perfiles solo en webs seleccionadas + `service_credentials` + `account_links`, gating por web/estado/expiración en `serviceLogin`, modificar/eliminar completos; migración `20270104000001_testing_accounts_user_link.sql` aplicada.
+- **Perfil y soporte:** `/profile/@ciszukoantony` con pantalla de bloqueo `CZP-…` validada en servidor (secreto `CISZU_PROFILE_PASSWORD` en vault + GitHub secret y binding Cloudflare); contacto/soporte/feedback unificados y estilizados en las 4 webs; ayuda/FAQ actualizadas.
+- **CiszuBot/MuzicMania:** rebuild del bot (idioma, casamiento, preview markdown), stats con creación/edición vía cola del bot + autoguardado + modal de permisos, header corregido, roles REST, contacto/soporte e iconos de dispositivos; validación `pnpm typecheck`, ESLint focalizado, build bot y prueba E2E de testing account verdes.
+
+_Última revisión: 2 ene 2027._

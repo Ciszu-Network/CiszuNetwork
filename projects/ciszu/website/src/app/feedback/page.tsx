@@ -1,13 +1,9 @@
 'use client';
 
-import { CISZU_NETWORK } from '@/config/site';
-import { FeedbackForm } from '@/components/feedback/FeedbackForm';
-import { FabRestore, InfoHero, type InfoTheme } from '@ciszu/ui';
+import { ContactForm, InfoHero, type InfoTheme } from '@ciszu/ui';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import PageAmbience from '@/components/layout/PageAmbience';
 import PageReveal from '@/components/layout/PageReveal';
-import { useDict } from '@/lib/useDict';
-import { fillTemplate } from '@/lib/i18n';
 
 const THEME: InfoTheme = {
   accent: 'text-brand-light',
@@ -19,32 +15,15 @@ const THEME: InfoTheme = {
 };
 
 export default function FeedbackPage() {
-  const t = useDict();
   return (
-    <div className="relative min-h-screen pt-24 pb-20 px-4">
+    <div className="relative min-h-screen px-4 pb-20 pt-24">
       <PageAmbience />
       <PageReveal className="relative mx-auto max-w-screen-xl">
-        <InfoHero
-          icon="message"
-          title={t.feedbackPage.heroTitle}
-          subtitle={fillTemplate(t.feedbackPage.heroSubtitle, { site: CISZU_NETWORK.name })}
-          kicker={t.feedbackPage.kicker}
-          theme={THEME}
-        />
-
+        <InfoHero icon="message" title="Feedback" subtitle="Cuéntanos qué mejorar o qué problema encontraste. Llega directo al equipo por el sistema oficial." kicker="Ciszu Network" theme={THEME} />
         <div className="mx-auto max-w-3xl">
-          <FeedbackForm email={CISZU_NETWORK.email} />
-
-          <div className="mt-10 p-6 rounded-2xl bg-brand/5 border border-brand/20 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div>
-              <p className="text-white font-header font-bold text-sm mb-1">{t.feedbackPage.fabQuestion}</p>
-              <p className="text-gray-400 text-xs">{t.feedbackPage.fabHint}</p>
-            </div>
-            <FabRestore accent="#22d3ee" keys={['ciszu-feedback-dismissed']} />
-          </div>
+          <ContactForm site="Ciszu Network" variant="feedback" endpoint="/api/feedback" />
         </div>
       </PageReveal>
-
       <QuickDocks />
     </div>
   );

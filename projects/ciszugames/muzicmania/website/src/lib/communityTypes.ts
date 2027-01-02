@@ -14,6 +14,10 @@ export interface CommunityAlbumSummary {
   description: string;
   cover_url: string | null;
   visibility: AlbumVisibility;
+  explicit_order?: boolean;
+  unlock_by_order?: boolean;
+  unlock_requirements?: { albums?: string[]; tracks?: string[] } | null;
+  unlock_by_instruction?: { requirePremium?: boolean; minXp?: number; minLevel?: number; tags?: string[] } | null;
   created_at: string;
   updated_at: string;
   owner: CommunityProfileMini | null;

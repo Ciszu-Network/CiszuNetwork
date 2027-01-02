@@ -7,6 +7,8 @@ import { checkContentGuard, moderateContentForContext } from '@/lib/automodServe
 import { chartSchema, normalizeChart, scanLevelDocument } from '@/lib/levels/chartSchema';
 import { policyCategoryLabel } from '@/lib/contentPolicy';
 import { canAddLevelToAlbum, getCommunityAlbum, isCommunityBucketUrl, isHttpsUrl, isMuzicStaff, profilesByIds } from '@/lib/communityAlbums';
+import { validateUnlockConsistency } from '@/lib/albums/unlockServer';
+import { syncArtistMention } from '@/lib/artistMentionsServer';
 import {
   LEVEL_TRASH_RETENTION_MS,
   MUZIC_LEVEL_AUTHOR,
@@ -26,6 +28,7 @@ const LEVEL_LIST_COLUMNS = [
   'normal_speed:chart->variants->normal->>speed',
   'hard_speed:chart->variants->hard->>speed',
   'deleted_at:chart->meta->>deletedAt',
+  'unlock_by_order', 'unlock_requirements', 'unlock_by_instruction',
 ].join(',');
 
 async function purgeExpiredDeletedLevels(sb: any, userId?: string): Promise<void> {
@@ -76,6 +79,9 @@ const createSchema = z.object({
   license: z.string().trim().max(120).nullable().optional(),
   license_url: z.string().trim().max(500).nullable().optional(),
   duration_sec: z.number().int().min(0).max(3600).optional(),
+  unlock_by_order: z.boolean().optional(),
+  unlock_requirements: z.object({ albums: z.array(z.string().trim().max(120)).max(80).optional(), tracks: z.array(z.string().trim().max(120)).max(80).optional() }).optional(),
+  unlock_by_instruction: z.object({ requirePremium: z.boolean().optional(), minXp: z.number().min(0).max(100000000).optional(), minLevel: z.number().min(0).max(100000).optional(), tags: z.array(z.string().trim().max(40)).max(30).optional() }).optional(),
 });
 
 type Row = Record<string, any>;
@@ -190,6 +196,17 @@ export async function GET(req: NextRequest) {
     });
   }
   const publisherMap = await profilesByIds(sb, rows.map((row) => String(row.user_id)));
+  const publisherIds = Array.from(new Set(rows.map((row) => String(row.user_id)).filter(Boolean)));
+  const verifiedPublishers = new Set<string>();
+  if (publisherIds.length > 0) {
+    try {
+      const { data: tagRows } = await sb.schema('public').from('account_tags').select('user_id,tag').in('user_id', publisherIds);
+      for (const tagRow of (tagRows ?? []) as Row[]) {
+        const tag = String(tagRow.tag ?? '').trim().toLowerCase();
+        if (tag === 'verified' || tag === 'official') verifiedPublishers.add(String(tagRow.user_id));
+      }
+    } catch { /* tags opcionales */ }
+  }
   const enriched = rows.map((row) => {
     const publisher = publisherMap.get(String(row.user_id)) ?? null;
     const uploader = row.official
@@ -207,6 +224,7 @@ export async function GET(req: NextRequest) {
       uploaded_by: uploader,
       album: row.album_id ? albumMap.get(String(row.album_id)) ?? null : null,
       publisher,
+      publisher_verified: verifiedPublishers.has(String(row.user_id)),
     };
   });
   // La comunidad publica y espera ver su nivel de inmediato: sin caché de borde
@@ -350,10 +368,20 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    const levelId = crypto.randomUUID();
+    const unlockCheck = await validateUnlockConsistency(sb, {
+      nodeKey: `track:${levelId}`,
+      requirements: parsed.data.unlock_requirements,
+      unlockByOrder: parsed.data.unlock_by_order === true,
+    });
+    if (!unlockCheck.ok) {
+      return NextResponse.json({ error: 'unlock_inconsistency', message: unlockCheck.message, cycles: unlockCheck.cycles }, { status: 409 });
+    }
     const { data, error } = await sb
       .schema('muzicmania')
       .from('custom_levels')
       .insert({
+        id: levelId,
         user_id: user.userId,
         title: parsed.data.title,
         description: parsed.data.description ?? '',
@@ -376,10 +404,16 @@ export async function POST(req: NextRequest) {
         license,
         license_url: licenseUrl,
         duration_sec: parsed.data.duration_sec ?? 0,
+        unlock_by_order: parsed.data.unlock_by_order === true,
+        unlock_requirements: parsed.data.unlock_requirements ?? { albums: [], tracks: [] },
+        unlock_by_instruction: parsed.data.unlock_by_instruction ?? {},
       })
       .select('id')
       .single();
     if (error) throw new Error(error.message);
+    if (artistUserId && audioUrl) {
+      await syncArtistMention(sb, { levelId: levelId, levelTitle: parsed.data.title, artistUserId, publisherUserId: user.userId });
+    }
     return NextResponse.json({ id: data.id, level: data }, { status: 201 });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'create_level_error' }, { status: 500 });

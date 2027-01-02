@@ -3,19 +3,22 @@ import { z } from 'zod';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../../auth/2fa/_lib';
 import { cleanupStaleRooms } from '../_lib';
+import { formatForMode, teamForSlot } from '@/lib/ranked/rankedSystem';
+import { checkRankedSanction } from '@/lib/ranked/rankedServer';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const limiter = createRateLimiter({ windowMs: 60_000, max: 20 });
-const MODES = { '1v1': 2, duo: 4, trio: 6 } as const;
 const createSchema = z.object({
-  mode: z.enum(['1v1', 'duo', 'trio']),
+  mode: z.string().trim().max(16),
   track_id: z.string().trim().max(80).optional(),
   level_id: z.string().uuid().optional(),
   level_title: z.string().trim().max(120).optional(),
   is_private: z.boolean().optional(),
   code: z.string().trim().max(12).optional(),
+  ranked: z.boolean().optional(),
+  rules: z.record(z.string(), z.unknown()).optional(),
 });
 
 type Row = Record<string, any>;
@@ -87,6 +90,14 @@ export async function POST(req: NextRequest) {
 
   try {
     const admin = adminClient() as any;
+    const format = formatForMode(parsed.data.mode);
+    const ranked = parsed.data.ranked === true;
+    if (ranked) {
+      const sanction = await checkRankedSanction(admin, user.userId);
+      if (sanction.blocked) {
+        return NextResponse.json({ error: 'ranked_banned', message: sanction.permanent ? 'Cuenta baneada permanentemente del modo ranked.' : `Ranked bloqueado hasta ${sanction.bannedUntil ?? 'nuevo aviso'}: ${sanction.reason}` }, { status: 403 });
+      }
+    }
     await cleanupStaleRooms(admin);
     const { data: existing } = await admin
       .schema('muzicmania')
@@ -107,13 +118,16 @@ export async function POST(req: NextRequest) {
         .insert({
           code: requestedCode || code(),
           host_id: user.userId,
-          mode: parsed.data.mode,
-          max_players: MODES[parsed.data.mode],
+          mode: format.id,
+          max_players: format.players,
           track_id: parsed.data.track_id ?? null,
           level_id: parsed.data.level_id ?? null,
           level_title: parsed.data.level_title ?? null,
           is_private: parsed.data.is_private === true,
           status: 'waiting',
+          ranked,
+          style: format.style,
+          room_rules: parsed.data.rules ?? {},
         })
         .select('*')
         .maybeSingle();

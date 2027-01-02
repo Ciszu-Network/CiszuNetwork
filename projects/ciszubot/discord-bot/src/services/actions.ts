@@ -1,4 +1,4 @@
-import { Client, EmbedBuilder, TextChannel } from 'discord.js';
+import { ChannelType, Client, EmbedBuilder, PermissionFlagsBits, TextChannel } from 'discord.js';
 import { db, sql } from './supabase';
 import { logger } from './logger';
 
@@ -22,15 +22,68 @@ async function runAction(client: Client, action: ActionRow): Promise<string> {
   const guild = client.guilds.cache.get(action.guild_id);
   if (!guild) return 'error: el bot no está en ese servidor';
 
-  // ─── Sincronización de canales contador (stats del servidor) ───
+  // ─── Canales contador (stats del servidor): crear / editar / sincronizar ───
   if (action.type === 'counter_sync') {
     try {
       const { syncGuildCounters } = await import('./counters');
       const changed = await syncGuildCounters(guild);
       return `ok:${changed}`;
     } catch (error) {
+      const code = (error as { code?: number } | null)?.code;
+      if (code === 50013 || (error instanceof Error && /missing permissions/i.test(error.message))) {
+        return JSON.stringify({
+          ok: false,
+          code: 'missing_permissions',
+          permission: 'ManageChannels',
+          message: 'Missing Permissions',
+        });
+      }
       const message = error instanceof Error ? error.message : String(error);
       return `error: ${message.slice(0, 200)}`;
+    }
+  }
+
+  if (action.type === 'counter_create' || action.type === 'counter_edit') {
+    const fail = (code: string, message: string, permission?: string) =>
+      JSON.stringify({ ok: false, code, permission: permission ?? null, message: message.slice(0, 300) });
+    try {
+      const payload = JSON.parse(action.content || '{}') as Record<string, unknown>;
+      const me = guild.members.me ?? (await guild.members.fetchMe().catch(() => null));
+      const canManage = Boolean(me?.permissions.has(PermissionFlagsBits.ManageChannels));
+      if (!canManage) {
+        return fail('missing_permissions', 'Missing Permissions: Manage Channels', 'ManageChannels');
+      }
+      if (action.type === 'counter_create') {
+        const rawName = String(payload.name ?? '').trim();
+        const name = (rawName || 'contador').slice(0, 100);
+        const channel = await guild.channels.create({
+          name,
+          type: ChannelType.GuildVoice,
+        });
+        return JSON.stringify({
+          ok: true,
+          channelId: channel.id,
+          name: channel.name,
+          type: channel.type,
+          parentId: channel.parentId ?? null,
+          position: typeof channel.position === 'number' ? channel.position : 0,
+          nsfw: Boolean((channel as { nsfw?: boolean }).nsfw),
+        });
+      }
+      const channelId = String(payload.channel_id ?? action.channel_id ?? '');
+      const name = String(payload.name ?? '').trim().slice(0, 100);
+      if (!/^\d{17,20}$/.test(channelId) || !name) return fail('invalid_body', 'Canal o nombre inválido');
+      const channel = guild.channels.cache.get(channelId) ?? (await guild.channels.fetch(channelId).catch(() => null));
+      if (!channel) return fail('channel_not_found', 'Canal no encontrado');
+      await channel.setName(name);
+      return JSON.stringify({ ok: true, channelId: channel.id, name: channel.name });
+    } catch (error) {
+      const code = (error as { code?: number } | null)?.code;
+      if (code === 50013 || (error instanceof Error && /missing permissions/i.test(error.message))) {
+        return fail('missing_permissions', 'Missing Permissions: Manage Channels', 'ManageChannels');
+      }
+      const message = error instanceof Error ? error.message : String(error);
+      return fail('discord_error', message);
     }
   }
 

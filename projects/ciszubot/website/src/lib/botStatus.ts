@@ -59,13 +59,35 @@ export function formatUptime(startedAt: string | null, now: number): string {
 }
 
 /**
- * El bot envía heartbeat cada 60s: si la última señal tiene más de 3 minutos,
+ * Diferencia entre el reloj del servidor (cabecera HTTP Date) y el del cliente.
+ * Evita falsos positivos cuando el reloj local está desfasado.
+ */
+let clockOffsetMs = 0;
+
+export function setServerClockOffset(serverDateHeader: string | null | undefined): void {
+  if (!serverDateHeader) return;
+  const serverNow = Date.parse(serverDateHeader);
+  if (!Number.isFinite(serverNow)) return;
+  const skew = serverNow - Date.now();
+  // Ignorar desfases irrelevantes (< 5 s) y valores absurdos.
+  if (Math.abs(skew) > 5_000 && Math.abs(skew) < 24 * 60 * 60 * 1000) clockOffsetMs = skew;
+}
+
+export function getClockOffsetMs(): number {
+  return clockOffsetMs;
+}
+
+/** Margen de frescura del heartbeat (el bot late cada 60s; 5 min tolera cortes). */
+export const HEARTBEAT_TTL_MS = 5 * 60 * 1000;
+
+/**
+ * El bot envía heartbeat cada 60s: si la última señal tiene más de 5 minutos,
  * se considera desconectado aunque la columna `online` siga en true.
  */
 export function isHeartbeatFresh(lastSeen: string | null, now: number): boolean {
   if (!lastSeen) return false;
   const ts = Date.parse(lastSeen);
-  return Number.isFinite(ts) && now - ts < 3 * 60 * 1000;
+  return Number.isFinite(ts) && now + clockOffsetMs - ts < HEARTBEAT_TTL_MS;
 }
 
 /** ¿El bot está operativo ahora mismo? */

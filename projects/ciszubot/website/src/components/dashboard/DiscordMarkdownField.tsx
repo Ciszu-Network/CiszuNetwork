@@ -37,6 +37,7 @@ interface Props {
   emojis?: GuildEmoji[];
   roles?: { id: string; label: string }[];
   channels?: { id: string; label: string }[];
+  users?: { id: string; label: string }[];
   maxLength?: number;
   rows?: number;
 }
@@ -47,12 +48,44 @@ function escapeHtml(value: string): string {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export interface DiscordPreviewContext {
+  channels?: { id: string; label: string }[];
+  roles?: { id: string; label: string }[];
+  users?: { id: string; label: string }[];
+}
+
+function chip(prefix: string, label: string, tone: 'channel' | 'role' | 'user'): string {
+  const safeLabel = escapeHtml(label);
+  const tones: Record<typeof tone, string> = {
+    channel: 'bg-sky-500/15 text-sky-300 border-sky-400/25',
+    role: 'bg-violet-500/15 text-violet-200 border-violet-400/25',
+    user: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/25',
+  };
+  return `<span class="inline-flex items-center gap-0.5 rounded-md border px-1 py-0.5 text-[12px] font-semibold ${tones[tone]}">${prefix}${safeLabel}</span>`;
 }
 
 /** Render mínimo del Markdown de Discord (sobre texto YA escapado). */
-export function renderDiscordMarkdown(raw: string): string {
+export function renderDiscordMarkdown(raw: string, context?: DiscordPreviewContext): string {
+  const channelNames = new Map((context?.channels ?? []).map((c) => [String(c.id), c.label]));
+  const roleNames = new Map((context?.roles ?? []).map((r) => [String(r.id), r.label]));
+  const userNames = new Map((context?.users ?? []).map((u) => [String(u.id), u.label]));
+
   let out = escapeHtml(raw);
+
+  // Tokens de Discord con prioridad sobre el markdown (ya escapados: < > son &lt; &gt;).
+  out = out.replace(/&lt;(a?):([a-zA-Z0-9_~]+):(\d+)&gt;/g, (_m, animated: string, name: string, id: string) => {
+    const ext = animated === 'a' ? 'gif' : 'png';
+    const safeName = escapeHtml(name);
+    return `<img src="https://cdn.discordapp.com/emojis/${id}.${ext}?size=32" alt=":${safeName}:" title=":${safeName}:" class="inline-block h-[18px] w-[18px] align-[-4px]" loading="lazy" />`;
+  });
+  out = out.replace(/&lt;#(\d+)&gt;/g, (_m, id: string) => chip('#', channelNames.get(id) ?? id, 'channel'));
+  out = out.replace(/&lt;@&(\d+)&gt;/g, (_m, id: string) => chip('@', roleNames.get(id) ?? id, 'role'));
+  out = out.replace(/&lt;@!?(\d+)&gt;/g, (_m, id: string) => chip('@', userNames.get(id) ?? id, 'user'));
+
   out = out.replace(/`([^`\n]+)`/g, '<code class="rounded bg-white/10 px-1 py-0.5 text-[12px]">$1</code>');
   out = out.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
   out = out.replace(/__([^_\n]+)__/g, '<u>$1</u>');
@@ -124,6 +157,7 @@ export default function DiscordMarkdownField({
   emojis = [],
   roles = [],
   channels = [],
+  users = [],
   maxLength,
   rows = 4,
 }: Props) {
@@ -133,12 +167,12 @@ export default function DiscordMarkdownField({
   const [emojiCategory, setEmojiCategory] = useState('all');
   const [query, setQuery] = useState('');
   const ref = useRef<HTMLTextAreaElement | null>(null);
-  const boxRef = useRef<HTMLDivElement | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!menu) return;
     const onClick = (event: MouseEvent) => {
-      if (boxRef.current && !boxRef.current.contains(event.target as Node)) setMenu(null);
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setMenu(null);
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setMenu(null);
@@ -194,24 +228,57 @@ export default function DiscordMarkdownField({
   };
 
   const popover =
-    'absolute bottom-full left-0 z-50 mb-2 w-80 max-w-[90vw] overflow-hidden rounded-2xl border border-white/15 bg-[#0b0f1a]/98 shadow-2xl';
+    'absolute right-0 top-full z-50 mt-2 w-80 max-w-[90vw] overflow-hidden rounded-2xl border border-white/15 bg-[#0b0f1a]/98 shadow-2xl';
 
-  const hasInserters = emojis.length > 0 || roles.length > 0 || channels.length > 0;
+  const previewHtml = useMemo(
+    () => renderDiscordMarkdown(value, { channels, roles, users }),
+    [value, channels, roles, users],
+  );
 
   return (
-    <div className="block">
+    <div ref={rootRef} className="block">
       <div className="mb-1 flex flex-wrap items-center gap-2">
         <span className="flex items-center gap-1.5 text-sm font-semibold text-white/85">
           {icon && <Icon name={icon} size={13} className="shrink-0 text-neon-blue" />}
           {label}
         </span>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="relative ml-auto flex items-center gap-1">
           <button type="button" onClick={() => wrap('**')} className={btn} title={labels.bold}>B</button>
           <button type="button" onClick={() => wrap('*')} className={`${btn} italic`} title={labels.italic}>I</button>
           <button type="button" onClick={() => wrap('__')} className={`${btn} underline`} title={labels.underline}>U</button>
           <button type="button" onClick={() => wrap('~~')} className={btn} title={labels.spoiler}>S</button>
           <button type="button" onClick={() => wrap('> ', '')} className={btn} title={labels.quote}>❝</button>
           <button type="button" onClick={() => wrap('`')} className={`${btn} font-mono`} title={labels.code}>{'</>'}</button>
+          <button
+            type="button"
+            onClick={() => toggleMenu('emoji')}
+            className={`${toolBtn} ${menu === 'emoji' ? 'border-neon-blue/60 text-neon-blue' : ''}`}
+            title={labels.emoji}
+            aria-label={labels.emoji}
+            aria-expanded={menu === 'emoji'}
+          >
+            <EmojiFaceIcon />
+          </button>
+          <button
+            type="button"
+            onClick={() => toggleMenu('role')}
+            className={`${toolBtn} font-bold ${menu === 'role' ? 'border-neon-blue/60 text-neon-blue' : ''}`}
+            title={labels.role}
+            aria-label={labels.role}
+            aria-expanded={menu === 'role'}
+          >
+            @
+          </button>
+          <button
+            type="button"
+            onClick={() => toggleMenu('channel')}
+            className={`${toolBtn} font-bold ${menu === 'channel' ? 'border-neon-blue/60 text-neon-blue' : ''}`}
+            title={labels.channel}
+            aria-label={labels.channel}
+            aria-expanded={menu === 'channel'}
+          >
+            #
+          </button>
           <button
             type="button"
             aria-pressed={preview}
@@ -225,17 +292,154 @@ export default function DiscordMarkdownField({
           >
             {preview ? labels.edit : labels.preview}
           </button>
+
+          {menu === 'emoji' && (
+            <div className={popover}>
+              <div className="flex flex-wrap items-center gap-1 border-b border-white/10 p-1.5">
+                <button
+                  type="button"
+                  onClick={() => setEmojiTab('server')}
+                  title={labels.serverEmojis}
+                  className={`flex h-7 w-7 items-center justify-center rounded-lg transition ${emojiTab === 'server' ? 'bg-neon-blue/15 text-neon-blue' : 'text-white/40 hover:text-white'}`}
+                >
+                  <Icon name="server" size={13} />
+                </button>
+                <span className="mx-1 h-4 w-px bg-white/15" />
+                {EMOJI_CATEGORIES.map((category) => (
+                  <button
+                    key={category.id}
+                    type="button"
+                    onClick={() => {
+                      setEmojiTab('discord');
+                      setEmojiCategory(category.id);
+                    }}
+                    title={category.id}
+                    className={`flex h-7 w-7 items-center justify-center rounded-lg transition ${emojiTab === 'discord' && emojiCategory === category.id ? 'bg-neon-blue/15 text-neon-blue' : 'text-white/40 hover:text-white'}`}
+                  >
+                    <Icon name={category.icon} size={13} />
+                  </button>
+                ))}
+              </div>
+              <div className="p-2">
+                {emojiTab === 'server' && (
+                  <label className="mb-2 flex items-center gap-2 rounded-lg border border-white/10 bg-black/30 px-2 py-1.5">
+                    <Icon name="search" size={11} className="shrink-0 text-white/35" />
+                    <input
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder={labels.search}
+                      className="min-w-0 flex-1 bg-transparent text-[11px] text-white outline-none placeholder:text-white/25"
+                    />
+                  </label>
+                )}
+                {emojiTab === 'server' ? (
+                  <div className="grid max-h-44 grid-cols-8 gap-1 overflow-y-auto">
+                    {filteredEmojis.length === 0 && (
+                      <p className="col-span-8 p-2 text-center text-[10px] text-white/35">
+                        {emojis.length === 0 ? '—' : labels.search}
+                      </p>
+                    )}
+                    {filteredEmojis.map((emoji) => (
+                      <button
+                        key={emoji.id}
+                        type="button"
+                        onClick={() => insert(`<${emoji.animated ? 'a' : ''}:${emoji.name}:${emoji.id}>`)}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-white/10"
+                        title={`:${emoji.name}:`}
+                      >
+                        <img
+                          src={`https://cdn.discordapp.com/emojis/${emoji.id}.${emoji.animated ? 'gif' : 'png'}?size=32`}
+                          alt={emoji.name}
+                          className="h-5 w-5"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="grid max-h-44 grid-cols-8 gap-1 overflow-y-auto">
+                    {(EMOJI_CATEGORIES.find((category) => category.id === emojiCategory)?.emojis ?? []).map((emoji) => (
+                      <button
+                        key={emoji}
+                        type="button"
+                        onClick={() => insert(emoji)}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-lg hover:bg-white/10"
+                      >
+                        {emoji}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {menu === 'role' && (
+            <div className={popover}>
+              <div className="p-2">
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={labels.search}
+                  className="mb-2 w-full rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-[11px] text-white outline-none placeholder:text-white/25"
+                />
+                <div className="grid max-h-48 gap-1 overflow-y-auto">
+                  {filteredRoles.length === 0 && (
+                    <p className="p-2 text-center text-[10px] text-white/35">—</p>
+                  )}
+                  {filteredRoles.map((role, index) => (
+                    <button
+                      key={role.id}
+                      type="button"
+                      onClick={() => insert(`<@&${role.id}>`)}
+                      className="flex items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold transition hover:bg-white/5"
+                      style={{ borderColor: `${ROLE_COLORS[index % ROLE_COLORS.length]}55`, color: ROLE_COLORS[index % ROLE_COLORS.length] }}
+                    >
+                      <span className="h-2 w-2 rounded-full" style={{ background: ROLE_COLORS[index % ROLE_COLORS.length] }} />
+                      {role.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {menu === 'channel' && (
+            <div className={popover}>
+              <div className="p-2">
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={labels.search}
+                  className="mb-2 w-full rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-[11px] text-white outline-none placeholder:text-white/25"
+                />
+                <div className="grid max-h-48 gap-1 overflow-y-auto">
+                  {filteredChannels.length === 0 && (
+                    <p className="p-2 text-center text-[10px] text-white/35">—</p>
+                  )}
+                  {filteredChannels.map((channel, index) => (
+                    <button
+                      key={channel.id}
+                      type="button"
+                      onClick={() => insert(`<#${channel.id}>`)}
+                      className="flex items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold transition hover:bg-white/5"
+                      style={{ borderColor: `${CHANNEL_COLORS[index % CHANNEL_COLORS.length]}55`, color: CHANNEL_COLORS[index % CHANNEL_COLORS.length] }}
+                    >
+                      <span className="h-2 w-2 rounded-full" style={{ background: CHANNEL_COLORS[index % CHANNEL_COLORS.length] }} />
+                      #{channel.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
-      <div
-        ref={boxRef}
-        className="relative overflow-visible rounded-xl border border-white/15 bg-black/30 transition focus-within:border-neon-blue/60"
-      >
+      <div className="relative overflow-visible rounded-xl border border-white/15 bg-black/30 transition focus-within:border-neon-blue/60">
         {preview ? (
           <div className="min-h-[96px] w-full px-3.5 py-2.5 text-sm leading-relaxed text-white">
             {value.trim() ? (
-              <div dangerouslySetInnerHTML={{ __html: renderDiscordMarkdown(value) }} />
+              <div dangerouslySetInnerHTML={{ __html: previewHtml }} />
             ) : (
               <span className="text-white/25">{labels.emptyPreview ?? '—'}</span>
             )}
@@ -250,174 +454,6 @@ export default function DiscordMarkdownField({
             placeholder={hint ?? ''}
             onChange={(e) => onChange(e.target.value)}
           />
-        )}
-
-        {hasInserters && (
-          <div className="relative flex flex-wrap items-center gap-1.5 border-t border-white/10 px-2 py-1.5">
-            {emojis.length > 0 && (
-              <button
-                type="button"
-                onClick={() => toggleMenu('emoji')}
-                className={`${toolBtn} ${menu === 'emoji' ? 'border-neon-blue/60 text-neon-blue' : ''}`}
-                title={labels.emoji}
-                aria-label={labels.emoji}
-              >
-                <EmojiFaceIcon />
-              </button>
-            )}
-            {roles.length > 0 && (
-              <button
-                type="button"
-                onClick={() => toggleMenu('role')}
-                className={`${toolBtn} font-bold ${menu === 'role' ? 'border-neon-blue/60 text-neon-blue' : ''}`}
-                title={labels.role}
-                aria-label={labels.role}
-              >
-                @
-              </button>
-            )}
-            {channels.length > 0 && (
-              <button
-                type="button"
-                onClick={() => toggleMenu('channel')}
-                className={`${toolBtn} font-bold ${menu === 'channel' ? 'border-neon-blue/60 text-neon-blue' : ''}`}
-                title={labels.channel}
-                aria-label={labels.channel}
-              >
-                #
-              </button>
-            )}
-
-            {menu === 'emoji' && (
-              <div className={popover}>
-                <div className="flex flex-wrap items-center gap-1 border-b border-white/10 p-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setEmojiTab('server')}
-                    title={labels.serverEmojis}
-                    className={`flex h-7 w-7 items-center justify-center rounded-lg transition ${emojiTab === 'server' ? 'bg-neon-blue/15 text-neon-blue' : 'text-white/40 hover:text-white'}`}
-                  >
-                    <Icon name="server" size={13} />
-                  </button>
-                  <span className="mx-1 h-4 w-px bg-white/15" />
-                  {EMOJI_CATEGORIES.map((category) => (
-                    <button
-                      key={category.id}
-                      type="button"
-                      onClick={() => {
-                        setEmojiTab('discord');
-                        setEmojiCategory(category.id);
-                      }}
-                      title={category.id}
-                      className={`flex h-7 w-7 items-center justify-center rounded-lg transition ${emojiTab === 'discord' && emojiCategory === category.id ? 'bg-neon-blue/15 text-neon-blue' : 'text-white/40 hover:text-white'}`}
-                    >
-                      <Icon name={category.icon} size={13} />
-                    </button>
-                  ))}
-                </div>
-                <div className="p-2">
-                  {emojiTab === 'server' && (
-                    <label className="mb-2 flex items-center gap-2 rounded-lg border border-white/10 bg-black/30 px-2 py-1.5">
-                      <Icon name="search" size={11} className="shrink-0 text-white/35" />
-                      <input
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                        placeholder={labels.search}
-                        className="min-w-0 flex-1 bg-transparent text-[11px] text-white outline-none placeholder:text-white/25"
-                      />
-                    </label>
-                  )}
-                  {emojiTab === 'server' ? (
-                    <div className="grid max-h-44 grid-cols-8 gap-1 overflow-y-auto">
-                      {filteredEmojis.length === 0 && <p className="col-span-8 p-2 text-center text-[10px] text-white/35">—</p>}
-                      {filteredEmojis.map((emoji) => (
-                        <button
-                          key={emoji.id}
-                          type="button"
-                          onClick={() => insert(`<${emoji.animated ? 'a' : ''}:${emoji.name}:${emoji.id}>`)}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-white/10"
-                          title={`:${emoji.name}:`}
-                        >
-                          <img
-                            src={`https://cdn.discordapp.com/emojis/${emoji.id}.${emoji.animated ? 'gif' : 'png'}?size=32`}
-                            alt={emoji.name}
-                            className="h-5 w-5"
-                          />
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="grid max-h-44 grid-cols-8 gap-1 overflow-y-auto">
-                      {(EMOJI_CATEGORIES.find((category) => category.id === emojiCategory)?.emojis ?? []).map((emoji) => (
-                        <button
-                          key={emoji}
-                          type="button"
-                          onClick={() => insert(emoji)}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg text-lg hover:bg-white/10"
-                        >
-                          {emoji}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {menu === 'role' && (
-              <div className={popover}>
-                <div className="p-2">
-                  <input
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder={labels.search}
-                    className="mb-2 w-full rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-[11px] text-white outline-none placeholder:text-white/25"
-                  />
-                  <div className="grid max-h-48 gap-1 overflow-y-auto">
-                    {filteredRoles.map((role, index) => (
-                      <button
-                        key={role.id}
-                        type="button"
-                        onClick={() => insert(`<@&${role.id}>`)}
-                        className="flex items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold transition hover:bg-white/5"
-                        style={{ borderColor: `${ROLE_COLORS[index % ROLE_COLORS.length]}55`, color: ROLE_COLORS[index % ROLE_COLORS.length] }}
-                      >
-                        <span className="h-2 w-2 rounded-full" style={{ background: ROLE_COLORS[index % ROLE_COLORS.length] }} />
-                        {role.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {menu === 'channel' && (
-              <div className={popover}>
-                <div className="p-2">
-                  <input
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder={labels.search}
-                    className="mb-2 w-full rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-[11px] text-white outline-none placeholder:text-white/25"
-                  />
-                  <div className="grid max-h-48 gap-1 overflow-y-auto">
-                    {filteredChannels.map((channel, index) => (
-                      <button
-                        key={channel.id}
-                        type="button"
-                        onClick={() => insert(`<#${channel.id}>`)}
-                        className="flex items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold transition hover:bg-white/5"
-                        style={{ borderColor: `${CHANNEL_COLORS[index % CHANNEL_COLORS.length]}55`, color: CHANNEL_COLORS[index % CHANNEL_COLORS.length] }}
-                      >
-                        <span className="h-2 w-2 rounded-full" style={{ background: CHANNEL_COLORS[index % CHANNEL_COLORS.length] }} />
-                        #{channel.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
         )}
       </div>
 

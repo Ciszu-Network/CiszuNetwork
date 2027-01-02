@@ -8,7 +8,7 @@ import QuickDocks from '@/components/molecules/QuickDocks';
 import { supabase } from "@/config/supabase";
 import AuthWarningModal from "@/components/shared/AuthWarningModal";
 import { useAppStore } from '@/store';
-import { InfoHero, SupportPolicy, useToast, Button, SupportInbox } from '@ciszu/ui';
+import { InfoHero, SupportPolicy, useToast, Button, SupportInbox , SupportTicketForm } from '@ciszu/ui';
 import { FlagIcon } from '@ciszu/ui';
 import PageAmbience from '@/components/layout/PageAmbience';
 import PageReveal from '@/components/layout/PageReveal';
@@ -304,113 +304,12 @@ export default function SupportPage() {
                            </div>
                         </div>
 
-                        <form onSubmit={handleSubmit} className="p-8 md:p-12 bg-doc-dark border border-white/10 rounded-[4rem] shadow-2xl space-y-10 relative overflow-hidden">
-                           <div className="absolute top-0 right-0 p-8 opacity-[0.02] text-neon-pink font-black text-9xl italic uppercase tracking-tighter pointer-events-none">NEW</div>
-
-                           <div className="space-y-8">
-                             <div className="flex items-center gap-3 border-b border-white/5 pb-2">
-                                <div className="w-4 h-4 text-neon-pink">{I.user}</div>
-                                <h3 className="text-sm font-black uppercase tracking-[0.3em] text-white">{t.senderIdentity}</h3>
-                             </div>
-                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div className="space-y-2">
-                                   <label className="text-[9px] font-black uppercase tracking-widest text-gray-500 ml-2">{t.displayNameLabel}</label>
-                                   <input required value={formData.displayName} onChange={e => setFormData({...formData, displayName: e.target.value})} className="w-full bg-black/60 border border-white/10 rounded-2xl px-6 py-4 text-sm font-bold focus:border-neon-pink/50 outline-none transition-all" placeholder={t.phDisplayName} />
-                                </div>
-                                <div className="space-y-2">
-                                   <label className="text-[9px] font-black uppercase tracking-widest text-gray-500 ml-2">{t.usernameLabel}</label>
-                                   <input required value={formData.username} onChange={e => setFormData({...formData, username: e.target.value})} className="w-full bg-black/60 border border-white/10 rounded-2xl px-6 py-4 text-sm font-bold focus:border-neon-pink/50 outline-none transition-all" placeholder={t.phUsername} />
-                                </div>
-                             </div>
-                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div className="space-y-2">
-                                   <label className="text-[9px] font-black uppercase tracking-widest text-gray-500 ml-2">Nombre</label>
-                                   <input required value={formData.firstName} onChange={e => setFormData({...formData, firstName: e.target.value})} className="w-full bg-black/60 border border-white/10 rounded-2xl px-6 py-4 text-sm font-bold outline-none transition-all" placeholder="Francisco" />
-                                </div>
-                                <div className="space-y-2">
-                                   <label className="text-[9px] font-black uppercase tracking-widest text-gray-500 ml-2">Apellido</label>
-                                   <input required value={formData.lastName} onChange={e => setFormData({...formData, lastName: e.target.value})} className="w-full bg-black/60 border border-white/10 rounded-2xl px-6 py-4 text-sm font-bold outline-none transition-all" placeholder="Garcia" />
-                                </div>
-                             </div>
-                             <div className="space-y-2">
-                                <label className="text-[9px] font-black uppercase tracking-widest text-gray-500 ml-2">{t.contactEmailLabel}</label>
-                                <input type="email" required value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} className="w-full bg-black/60 border border-white/10 rounded-2xl px-6 py-4 text-sm font-bold focus:border-neon-blue/50 outline-none transition-all" placeholder={t.phEmail} />
-                             </div>
-                           </div>
-
-                           <div className="space-y-8 pt-4">
-                             <div className="flex items-center gap-3 border-b border-white/5 pb-2">
-                                <div className="w-4 h-4 text-neon-purple">{I.tag}</div>
-                                <h3 className="text-sm font-black uppercase tracking-[0.3em] text-white">{t.ticketNature}</h3>
-                             </div>
-                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div className="space-y-2">
-                                   <label className="text-[9px] font-black uppercase tracking-widest text-gray-500 ml-2">{t.contactTypeLabel}</label>
-                                   <select value={formData.contactType} onChange={e => setFormData({...formData, contactType: e.target.value})} className="w-full bg-black/60 border border-white/10 rounded-2xl px-6 py-4 text-sm font-bold outline-none cursor-pointer">
-                                      {CONTACT_TYPES.map(t => <option key={t} value={t} className="bg-doc-dark">{t}</option>)}
-                                   </select>
-                                </div>
-                                <div className="space-y-2">
-                                   <label className="text-[9px] font-black uppercase tracking-widest text-gray-500 ml-2">{t.regionLabel}</label>
-                                   <div className="relative">
-                                      <select value={formData.region} onChange={e => setFormData({...formData, region: e.target.value})} className="w-full bg-black/60 border border-white/10 rounded-2xl pl-12 pr-6 py-4 text-sm font-bold outline-none cursor-pointer">
-                                         {REGIONS.map(r => <option key={r.code} value={r.code} className="bg-doc-dark">{r.name}</option>)}
-                                      </select>
-                                      <div className="absolute left-4 top-1/2 -translate-y-1/2">
-                                         <FlagIcon code={formData.region} className="w-5 h-4" />
-                                      </div>
-                                   </div>
-                                </div>
-                             </div>
-                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div className="space-y-2">
-                                   <label className="text-[9px] font-black uppercase tracking-widest text-gray-500 ml-2">{t.categoryLabel}</label>
-                                   <select value={formData.category} onChange={e => setFormData({...formData, category: e.target.value as any, subCategory: CATEGORIES[e.target.value as keyof typeof CATEGORIES][0]})} className="w-full bg-black/60 border border-white/10 rounded-2xl px-6 py-4 text-sm font-bold outline-none">
-                                      {Object.keys(CATEGORIES).map(c => <option key={c} value={c} className="bg-doc-dark">{c}</option>)}
-                                   </select>
-                                </div>
-                                <div className="space-y-2">
-                                   <label className="text-[9px] font-black uppercase tracking-widest text-gray-500 ml-2">{t.subCategoryLabel}</label>
-                                   <select value={formData.subCategory} onChange={e => setFormData({...formData, subCategory: e.target.value})} className="w-full bg-black/60 border border-white/10 rounded-2xl px-6 py-4 text-sm font-bold outline-none">
-                                      {CATEGORIES[formData.category as keyof typeof CATEGORIES].map(sc => <option key={sc} value={sc} className="bg-doc-dark">{sc}</option>)}
-                                   </select>
-                                </div>
-                             </div>
-                           </div>
-
-                           <div className="space-y-8 pt-4">
-                             <div className="flex items-center gap-3 border-b border-white/5 pb-2">
-                                <div className="w-4 h-4 text-neon-blue">{I.msg}</div>
-                                <h3 className="text-sm font-black uppercase tracking-[0.3em] text-white">{t.requestDetails}</h3>
-                             </div>
-                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div className="space-y-2">
-                                   <label className="text-[9px] font-black uppercase tracking-widest text-gray-500 ml-2">{t.phoneOptional}</label>
-                                   <input value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} className="w-full bg-black/60 border border-white/10 rounded-2xl px-6 py-4 text-sm font-bold outline-none" placeholder="+58 ..." />
-                                </div>
-                                <div className="space-y-2">
-                                   <label className="text-[9px] font-black uppercase tracking-widest text-gray-500 ml-2">{t.deviceLabel}</label>
-                                   <input value={formData.device} onChange={e => setFormData({...formData, device: e.target.value})} className="w-full bg-black/60 border border-white/10 rounded-2xl px-6 py-4 text-sm font-bold outline-none" placeholder={t.phDevice} />
-                                </div>
-                             </div>
-                             <div className="space-y-2">
-                                <label className="text-[9px] font-black uppercase tracking-widest text-gray-500 ml-2">{t.messageLabel}</label>
-                                <textarea required rows={5} value={formData.message} onChange={e => setFormData({...formData, message: e.target.value})} className="w-full bg-black/60 border border-white/10 rounded-3xl px-6 py-5 text-sm font-bold outline-none resize-none placeholder:text-gray-800" placeholder={t.phMessage} />
-                             </div>
-                           </div>
-
-                           <Button
-                             disabled={submitting}
-                             variant="neon"
-                             fullWidth
-                             className="py-6 rounded-3xl bg-gradient-to-r from-neon-pink via-neon-purple to-neon-blue border-none shadow-[0_0_30px_rgba(255,0,255,0.2)] hover:shadow-[0_0_50px_rgba(255,0,255,0.4)] transition-all"
-                           >
-                              <div className="flex items-center gap-4 text-sm font-black italic tracking-widest">
-                                 {submitting ? <div className="w-5 h-5 border-2 border-black/20 border-t-black rounded-full animate-spin" /> : I.send}
-                                 <span>{submitting ? 'PROCESANDO TRANSMISIÓN...' : 'ENVIAR TICKET AL NÚCLEO'}</span>
-                              </div>
-                           </Button>
-                        </form>
+                        <SupportTicketForm
+                           site="CiszuBot"
+                           getToken={getSupportToken}
+                           defaultProfile={{ username: user?.username, displayName: user?.display_name, email: user?.email }}
+                           onCreated={() => { setTicketRefresh((value) => value + 1); void fetchUserAndTickets(); setActiveTab('list'); }}
+                        />
                      </>
                    )}
                   </motion.div>

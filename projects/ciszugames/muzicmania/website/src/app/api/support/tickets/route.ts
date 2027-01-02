@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
+import { sendContactSupportEmails } from '@ciszunetwork/utils/contact-support';
 import {
   ACTIVE_TICKET_STATUSES,
   adminDb,
@@ -222,5 +223,35 @@ export async function POST(req: NextRequest) {
     metadata: { ticket_id: ticket.id, priority: 'normal' },
   }).catch(() => undefined);
 
-  return NextResponse.json({ ok: true, id: ticket.id, ref: ticketRef(ticket.id) });
+  let emailSent = false;
+  try {
+    const mail = await sendContactSupportEmails({
+      site: 'muzicmania',
+      source: 'support',
+      name: input.displayName,
+      email: input.email,
+      subject,
+      message: input.message,
+      ticketId: ticketRef(ticket.id),
+      user: { id: user.userId, email: user.email, username: input.username.replace(/^@/, ''), displayName: input.displayName },
+      activeTickets: activeCount ?? 0,
+      ticketLimit: 3,
+      ticketIndex: (activeCount ?? 0) + 1,
+      form: {
+        Nombre: input.firstName + ' ' + input.lastName,
+        Usuario: '@' + input.username.replace(/^@/, ''),
+        Email: input.email,
+        'País / región': input.region,
+        'Tipo de contacto': input.contactType,
+        Categoría: input.category,
+        Subcategoría: input.subCategory,
+        Teléfono: input.phone || '',
+        'Dispositivo / navegador': input.device || '',
+        Mensaje: input.message,
+      },
+    });
+    emailSent = mail.internal || mail.receipt || mail.smailorInbox;
+  } catch { /* el ticket ya quedó guardado */ }
+
+  return NextResponse.json({ ok: true, id: ticket.id, ref: ticketRef(ticket.id), email_sent: emailSent });
 }

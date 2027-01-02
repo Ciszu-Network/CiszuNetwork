@@ -131,6 +131,32 @@ async function supabasePasswordValid(
   }
 }
 
+
+/** Restricción de cuentas testing: solo webs seleccionadas, activas y vigentes. */
+async function testingAccountAllowed(
+  admin: any,
+  userId: string,
+  site: string,
+): Promise<{ allowed: boolean; error?: string }> {
+  try {
+    const { data } = await admin
+      .schema('internal')
+      .from('testing_accounts')
+      .select('status, expires_at, websites')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (!data) return { allowed: true };
+    const row = data as { status?: string; expires_at?: string | null; websites?: string[] | null };
+    if (row.status && row.status !== 'active') return { allowed: false, error: 'testing_inactive' };
+    if (row.expires_at && Date.parse(row.expires_at) <= Date.now()) return { allowed: false, error: 'testing_expired' };
+    const sites = Array.isArray(row.websites) ? row.websites.map(String) : [];
+    if (sites.length > 0 && !sites.includes(site)) return { allowed: false, error: 'testing_site_denied' };
+    return { allowed: true };
+  } catch {
+    return { allowed: true };
+  }
+}
+
 /** Login del servicio: resuelve credencial por prioridad y emite un magiclink. */
 export async function serviceLogin(
   admin: any,
@@ -159,6 +185,8 @@ export async function serviceLogin(
         update: true,
       });
     }
+    const siteGate = await testingAccountAllowed(admin, siteCredential.user_id, site);
+    if (!siteGate.allowed) return { status: 403, body: { error: siteGate.error ?? 'testing_denied' } };
     const ticket = await createAuthTicket({ userId: siteCredential.user_id, site, email, provider: 'password' });
     return ticket ? { status: 200, body: { ticket } } : { status: 500, body: { error: 'session_failed' } };
   }
@@ -171,6 +199,8 @@ export async function serviceLogin(
     if (!(await emailConfirmed(admin, baseCredential.user_id))) {
       return { status: 403, body: { error: 'email_not_verified' } };
     }
+    const baseGate = await testingAccountAllowed(admin, baseCredential.user_id, site);
+    if (!baseGate.allowed) return { status: 403, body: { error: baseGate.error ?? 'testing_denied' } };
     const hash = needsPbkdf2Upgrade(baseCredential.password_hash)
       ? hashServicePassword(input.password)
       : baseCredential.password_hash;
@@ -202,6 +232,8 @@ export async function serviceLogin(
   if (!(await emailConfirmed(admin, userId))) {
     return { status: 403, body: { error: 'email_not_verified' } };
   }
+  const bootstrapGate = await testingAccountAllowed(admin, userId, site);
+  if (!bootstrapGate.allowed) return { status: 403, body: { error: bootstrapGate.error ?? 'testing_denied' } };
   const hash = hashServicePassword(input.password);
   await upsertCredential(admin, { userId, site: 'ciszunetwork', email, hash });
   await upsertCredential(admin, { userId, site, email, hash });

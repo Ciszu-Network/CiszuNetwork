@@ -90,7 +90,7 @@ const command: BotCommand = {
                 const label = type ? (L === 'en' ? COUNTER_LABELS[type].en : COUNTER_LABELS[type].es) : counter.type;
                 const channel = guild.channels.cache.get(counter.channel_id);
                 const template = counter.template?.trim() || (channel ? `${channel.name} {counter}` : '');
-                return `${emoji} **${label}** → <#${counter.channel_id}>\n   \`${template}\` → vista previa: **${renderCounterName(template, 0)}**`;
+                return `${emoji} **${label}** → <#${counter.channel_id}>\n   \`${template}\` → ${tr(L, 'vista previa', 'preview')}: **${renderCounterName(template, 0)}**`;
               })
               .join('\n')
           : tr(L, 'Sin contadores configurados.', 'No counters configured.');

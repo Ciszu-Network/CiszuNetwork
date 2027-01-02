@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { COUNTRIES, countryByCode } from '@/lib/countries';
+import { Icon, IconSelect, detectDeviceLabel } from '@ciszu/ui';
 import { createTicket } from '@/lib/supportApi';
 import { FormField, inputClass } from './SupportField';
 
@@ -10,7 +11,7 @@ const CONTACT_TYPES = [
   'Feedback de Audio', 'Problema de Seguridad', 'Recuperación de Cuenta',
   'Error de Pago', 'Error de Traducción', 'Sugerencia de Función',
   'Asociación / Partnership', 'Consulta de Prensa', 'Asunto Legal',
-  'Colaboración', 'Participación en Eventos', 'Otro',
+  'Colaboración', 'Participación en Eventos', 'Solicitud de código de creador / CC', 'Otro',
 ];
 
 const CATEGORIES = {
@@ -18,6 +19,7 @@ const CATEGORIES = {
   Cuenta: ['Login / Registro', 'Perfil', 'Privacidad', 'Seguridad'],
   Contenido: ['Canciones', 'Mapas / Charts', 'Gráficos', 'Eventos'],
   Comunidad: ['Moderación', 'Foros', 'Competitivo', 'Reportes'],
+  'Creador / CC': ['Código de creador', 'Validación de cuenta CC', 'Renovación diaria CC', 'Otro tema CC'],
 } as const;
 
 /** Bandera local (PNG 80px) para que se vea igual en Windows, Linux y móvil. */
@@ -61,6 +63,16 @@ export default function TicketForm({ profile, email, onCreated, toast }: TicketF
     message: '',
   });
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setForm((prev) => ({
+      ...prev,
+      displayName: prev.displayName || profile?.display_name || '',
+      username: prev.username || (profile?.username ?? '').replace(/^@/, ''),
+      email: prev.email || email || '',
+      device: prev.device || detectDeviceLabel(),
+    }));
+  }, [profile?.display_name, profile?.username, email]);
   const [countryOpen, setCountryOpen] = useState(false);
   const [countrySearch, setCountrySearch] = useState('');
   const countryBoxRef = useRef<HTMLDivElement | null>(null);
@@ -125,20 +137,20 @@ export default function TicketForm({ profile, email, onCreated, toast }: TicketF
           <h3 className="text-xs font-black uppercase tracking-[0.3em] text-white">Identidad del emisor</h3>
         </div>
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-          <FormField label="Nombre visible" required hint="Es el nombre que vera el equipo de soporte en el hilo.">
-            <input required className={inputClass} value={form.displayName} onChange={(e) => set({ displayName: e.target.value })} placeholder="Tu nombre en MuzicMania" />
+          <FormField label="Nombre visible" required icon="user" hint="Es el nombre que vera el equipo de soporte en el hilo.">
+            <input required className={inputClass} value={form.displayName} onChange={(e) => set({ displayName: e.target.value })} placeholder="Tu nombre en MuzicMania" maxLength={80} />
           </FormField>
-          <FormField label="Usuario" required hint="Tu @usuario de MuzicMania, sin espacios. Se usa para vincularte al ticket.">
-            <input required className={inputClass} value={form.username} onChange={(e) => set({ username: e.target.value.replace(/^@/, '') })} placeholder="ciszuko" />
+          <FormField label="Usuario" required icon="user" hint="Tu @usuario de MuzicMania, sin espacios. Se usa para vincularte al ticket.">
+            <input required className={inputClass} value={form.username} onChange={(e) => set({ username: e.target.value.replace(/^@/, '') })} placeholder="ciszuko" maxLength={40} />
           </FormField>
-          <FormField label="Nombre" required hint="Tu nombre de pila. No se publica; solo lo ve el staff.">
-            <input required className={inputClass} value={form.firstName} onChange={(e) => set({ firstName: e.target.value })} placeholder="Francisco" />
+          <FormField label="Nombre" required icon="edit" hint="Tu nombre de pila. No se publica; solo lo ve el staff.">
+            <input required className={inputClass} value={form.firstName} onChange={(e) => set({ firstName: e.target.value })} placeholder="Francisco" maxLength={60} />
           </FormField>
-          <FormField label="Apellido" required hint="Tu apellido. Se usa para identificar la cuenta si hay varias con el mismo usuario.">
-            <input required className={inputClass} value={form.lastName} onChange={(e) => set({ lastName: e.target.value })} placeholder="Garcia" />
+          <FormField label="Apellido" required icon="edit" hint="Tu apellido. Se usa para identificar la cuenta si hay varias con el mismo usuario.">
+            <input required className={inputClass} value={form.lastName} onChange={(e) => set({ lastName: e.target.value })} placeholder="Garcia" maxLength={60} />
           </FormField>
-          <FormField label="Email" required hint="Aqui recibiras copia de las respuestas y avisos del ticket." className="md:col-span-2">
-            <input type="email" required className={inputClass} value={form.email} onChange={(e) => set({ email: e.target.value })} placeholder="tucorreo@dominio.com" />
+          <FormField label="Email" required icon="mail" hint="Aqui recibiras copia de las respuestas y avisos del ticket." className="md:col-span-2">
+            <input type="email" required className={inputClass} value={form.email} onChange={(e) => set({ email: e.target.value })} placeholder="tucorreo@dominio.com" maxLength={254} />
           </FormField>
         </div>
       </div>
@@ -149,12 +161,19 @@ export default function TicketForm({ profile, email, onCreated, toast }: TicketF
           <h3 className="text-xs font-black uppercase tracking-[0.3em] text-white">Naturaleza del ticket</h3>
         </div>
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-          <FormField label="Tipo de contacto" required hint="Elige el canal que mejor describe tu caso.">
-            <select className={inputClass} value={form.contactType} onChange={(e) => set({ contactType: e.target.value })}>
-              {CONTACT_TYPES.map((type) => <option key={type} value={type} className="bg-doc-dark">{type}</option>)}
-            </select>
+          <FormField label="Tipo de contacto" required icon="flag" hint="Elige el canal que mejor describe tu caso.">
+            <IconSelect
+              value={form.contactType}
+              options={CONTACT_TYPES.map((type) => ({ value: type, label: type, icon: <Icon name="flag" size={12} /> }))}
+              onChange={(value) => set({ contactType: value })}
+              ariaLabel="Tipo de contacto"
+              portal
+              searchable
+              className="block w-full"
+              buttonClassName="!w-full !rounded-2xl !border-white/10 !bg-black/60 !px-5 !py-3.5 !text-sm !font-bold !normal-case !tracking-normal !text-white"
+            />
           </FormField>
-          <FormField label="Pais / region" required hint="Todos los paises ISO. Se usa para enrutar el ticket y estadisticas.">
+          <FormField label="Pais / region" required icon="globe" hint="Todos los paises ISO. Se usa para enrutar el ticket y estadisticas.">
             <div ref={countryBoxRef} className="relative">
               <button
                 type="button"
@@ -212,28 +231,37 @@ export default function TicketForm({ profile, email, onCreated, toast }: TicketF
               )}
             </div>
           </FormField>
-          <FormField label="Categoria" required hint="Agrupa el ticket por area para asignarlo al especialista correcto.">
-            <select
-              className={inputClass}
+          <FormField label="Categoria" required icon="stack" hint="Agrupa el ticket por area para asignarlo al especialista correcto.">
+            <IconSelect
               value={form.category}
-              onChange={(e) => {
-                const category = e.target.value as keyof typeof CATEGORIES;
-                set({ category, subCategory: CATEGORIES[category][0] });
-              }}
-            >
-              {Object.keys(CATEGORIES).map((category) => <option key={category} value={category} className="bg-doc-dark">{category}</option>)}
-            </select>
+              options={(Object.keys(CATEGORIES) as Array<keyof typeof CATEGORIES>).map((category) => ({
+                value: category,
+                label: category,
+                icon: <Icon name={category === 'Técnico' ? 'settings' : category === 'Cuenta' ? 'user' : category === 'Contenido' ? 'music' : category === 'Comunidad' ? 'users' : 'gift'} size={12} />,
+              }))}
+              onChange={(category) => set({ category, subCategory: CATEGORIES[category][0] })}
+              ariaLabel="Categoría"
+              portal
+              className="block w-full"
+              buttonClassName="!w-full !rounded-2xl !border-white/10 !bg-black/60 !px-5 !py-3.5 !text-sm !font-bold !normal-case !tracking-normal !text-white"
+            />
           </FormField>
-          <FormField label="Subcategoria" required hint="Concreta el area. Si no encaja, elige 'Otro' en la categoria y explicalo abajo.">
-            <select className={inputClass} value={form.subCategory} onChange={(e) => set({ subCategory: e.target.value })}>
-              {CATEGORIES[form.category].map((sub) => <option key={sub} value={sub} className="bg-doc-dark">{sub}</option>)}
-            </select>
+          <FormField label="Subcategoria" required icon="settings" hint="Concreta el area. Si no encaja, elige 'Otro' en la categoria y explicalo abajo.">
+            <IconSelect
+              value={form.subCategory}
+              options={CATEGORIES[form.category].map((sub) => ({ value: sub, label: sub, icon: <Icon name="tag" size={12} /> }))}
+              onChange={(value) => set({ subCategory: value })}
+              ariaLabel="Subcategoría"
+              portal
+              className="block w-full"
+              buttonClassName="!w-full !rounded-2xl !border-white/10 !bg-black/60 !px-5 !py-3.5 !text-sm !font-bold !normal-case !tracking-normal !text-white"
+            />
           </FormField>
-          <FormField label="Telefono" hint="Opcional. Solo si necesitas que te contactemos por WhatsApp.">
-            <input className={inputClass} value={form.phone} onChange={(e) => set({ phone: e.target.value })} placeholder="+58 412 0000000" />
+          <FormField label="Telefono" icon="phone" hint="Opcional. Solo si necesitas que te contactemos por WhatsApp.">
+            <input className={inputClass} value={form.phone} onChange={(e) => set({ phone: e.target.value })} placeholder="+58 412 0000000" maxLength={40} />
           </FormField>
-          <FormField label="Dispositivo / navegador" hint="Opcional, pero acelera el diagnostico de bugs (Windows, Android, Chrome...).">
-            <input className={inputClass} value={form.device} onChange={(e) => set({ device: e.target.value })} placeholder="Windows 11 · Chrome 131" />
+          <FormField label="Dispositivo / navegador" icon="smartphone" hint="Opcional, pero acelera el diagnostico de bugs (Windows, Android, Chrome...).">
+            <input className={inputClass} value={form.device} onChange={(e) => set({ device: e.target.value })} placeholder="Windows 11 · Chrome 131" maxLength={160} />
           </FormField>
         </div>
       </div>
@@ -246,11 +274,13 @@ export default function TicketForm({ profile, email, onCreated, toast }: TicketF
         <FormField
           label="Mensaje"
           required
+          icon="message"
           hint="Minimo 20 caracteres. Describe que paso, cuando y que esperabas que ocurriera. Puedes adjuntar enlaces en el texto."
         >
           <textarea
             required
             minLength={20}
+            maxLength={4000}
             rows={6}
             className={`${inputClass} resize-none rounded-3xl placeholder:text-gray-800`}
             value={form.message}

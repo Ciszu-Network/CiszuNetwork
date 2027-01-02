@@ -6,7 +6,7 @@ export const ACTIVE_TICKET_STATUSES = new Set(['pending', 'open', 'in_progress']
 export const TICKET_STATUSES = ['pending', 'open', 'in_progress', 'closed', 'cancelled'] as const;
 export const TICKET_PRIORITIES = ['low', 'normal', 'high', 'critical'] as const;
 export const REPORT_STATUSES = ['pending', 'reviewing', 'resolved', 'dismissed', 'escalated'] as const;
-export const REPORT_REASONS = ['spam', 'harassment', 'hate', 'nudity', 'impersonation', 'cheating', 'scam', 'other'] as const;
+export const REPORT_REASONS = ['spam', 'harassment', 'hate', 'nudity', 'impersonation', 'cheating', 'scam', 'copyright', 'stolen_content', 'other'] as const;
 
 export interface AuthedRequestUser {
   userId: string;

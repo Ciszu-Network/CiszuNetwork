@@ -11,6 +11,10 @@ export interface CommunityAlbumRow {
   description: string;
   cover_url: string | null;
   visibility: AlbumVisibility;
+  explicit_order?: boolean;
+  unlock_by_order?: boolean;
+  unlock_requirements?: { albums?: string[]; tracks?: string[] } | null;
+  unlock_by_instruction?: { requirePremium?: boolean; minXp?: number; minLevel?: number; tags?: string[] } | null;
   created_at: string;
   updated_at: string;
 }
@@ -75,7 +79,7 @@ export async function getCommunityAlbum(admin: any, id: string): Promise<Communi
   const { data } = await admin
     .schema('muzicmania')
     .from('community_albums')
-    .select('id,user_id,name,description,cover_url,visibility,created_at,updated_at')
+    .select('id,user_id,name,description,cover_url,visibility,explicit_order,unlock_by_order,unlock_requirements,unlock_by_instruction,created_at,updated_at')
     .eq('id', id)
     .maybeSingle();
   return (data as CommunityAlbumRow | null) ?? null;
@@ -153,6 +157,10 @@ export function publicAlbum(
     description: row.description ?? '',
     cover_url: row.cover_url ?? null,
     visibility: row.visibility,
+    explicit_order: row.explicit_order === true,
+    unlock_by_order: row.unlock_by_order === true,
+    unlock_requirements: row.unlock_requirements ?? { albums: [], tracks: [] },
+    unlock_by_instruction: row.unlock_by_instruction ?? {},
     created_at: row.created_at,
     updated_at: row.updated_at,
     owner: extra.owner ?? null,

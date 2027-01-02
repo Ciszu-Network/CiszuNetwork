@@ -4,6 +4,7 @@ import { db, sql } from '../services/supabase';
 import { logger } from '../services/logger';
 import { config } from '../config';
 import { getSiteUrl } from '../services/siteLinks';
+import { langOf, tr } from '../services/i18n';
 
 /**
  * Señal de prueba bot→dashboard (solo admins): publica un advisor en la web
@@ -28,9 +29,10 @@ const command: BotCommand = {
     .setDefaultMemberPermissions(PermissionsBitField.Flags.ManageGuild),
 
   async execute(message) {
+    const L = await langOf(message);
     if (!message.guild) return;
     if (message.member && !message.member.permissions.has(PermissionsBitField.Flags.ManageGuild)) {
-      await message.reply('❌ Solo los administradores pueden enviar la señal de prueba.');
+      await message.reply(tr(L, '❌ Solo los administradores pueden enviar la señal de prueba.', '❌ Only administrators can send the test signal.'));
       return;
     }
 
@@ -38,7 +40,7 @@ const command: BotCommand = {
     const last = cooldowns.get(message.author.id) ?? 0;
     if (now - last < COOLDOWN_MS) {
       const wait = Math.ceil((COOLDOWN_MS - (now - last)) / 1000);
-      await message.reply(`⏳ Espera **${wait}s** antes de enviar otra señal.`);
+      await message.reply(tr(L, `⏳ Espera **${wait}s** antes de enviar otra señal.`, `⏳ Wait **${wait}s** before sending another signal.`));
       return;
     }
     cooldowns.set(message.author.id, now);
@@ -58,13 +60,13 @@ const command: BotCommand = {
       `);
     } catch (error) {
       logger.warn('testsignal advisor:', error);
-      await message.reply('❌ No se pudo publicar la señal (revisa los logs del bot).');
+      await message.reply(tr(L, '❌ No se pudo publicar la señal (revisa los logs del bot).', '❌ Could not publish the signal (check the bot logs).'));
       return;
     }
 
     const embed = new EmbedBuilder()
       .setColor('#22c55e')
-      .setTitle('🛰️ Señal enviada al dashboard')
+      .setTitle(tr(L, '🛰️ Señal enviada al dashboard', '🛰️ Signal sent to dashboard'))
       .setDescription(
         `El advisor debería aparecer en **${getSiteUrl('ciszubot', '/dashboard').replace(/^https?:\/\//, '')}** durante los próximos **5 minutos**.\n\n` +
           `**Servidor:** ${guildName}\n**Usuario:** ${message.author.tag}\n**ID de Discord:** \`${message.author.id}\`\n**Versión:** v${config.version}`,

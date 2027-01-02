@@ -21,7 +21,7 @@ const createLimiter = createRateLimiter({ windowMs: 10 * 60_000, max: 6 });
 
 const createSchema = z.object({
   target: z.string().trim().min(2).max(80),
-  target_type: z.enum(['user', 'profile', 'ticket', 'review', 'message', 'score', 'other']).default('user'),
+  target_type: z.enum(['user', 'profile', 'ticket', 'review', 'message', 'score', 'level', 'album', 'artist', 'publisher', 'other']).default('user'),
   target_ref: z.string().trim().max(160).optional().nullable(),
   reason: z.enum(REPORT_REASONS),
   explanation: z.string().trim().min(10).max(4000),
@@ -35,6 +35,9 @@ export async function GET(req: NextRequest) {
 
   const url = new URL(req.url);
   const scope = url.searchParams.get('scope') ?? 'mine';
+  if (!['mine', 'received', 'staff'].includes(scope)) {
+    return NextResponse.json({ error: 'invalid_scope', message: 'Alcance de denuncias inválido.' }, { status: 400 });
+  }
   const status = url.searchParams.get('status') ?? '';
   const search = (url.searchParams.get('q') ?? '').trim().slice(0, 80);
   const staff = scope === 'staff' ? await requireStaff(req) : null;

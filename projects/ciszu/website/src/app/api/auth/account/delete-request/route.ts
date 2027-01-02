@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 import { randomInt } from 'crypto';
 import { createClient } from '@supabase/supabase-js';
+import {
+  anonymizeAccountProfiles,
+  collectAccountBackup,
+  revokeAccountSessions,
+} from '@ciszunetwork/utils/account-lifecycle';
 import { adminClient, authenticate } from '../../2fa/_lib';
 
 export const runtime = 'nodejs';
@@ -10,9 +15,10 @@ export const dynamic = 'force-dynamic';
  * Solicitud de eliminación de cuenta (Danger Zone).
  *
  * La cuenta NO se borra: pasa a suspensión de 15 días (desindexada y
- * anonimizada públicamente), con respaldo en `account_deletions.backup`.
- * Exige contraseña (re-autenticación server-side), username exacto y la
- * palabra ELIMINAR. El UUID y el correo quedan vinculados para siempre.
+ * anonimizada públicamente en todas las webs), con respaldo en
+ * `account_deletions.backup`. Exige contraseña (re-autenticación server-side),
+ * username exacto repetido y la palabra ELIMINAR. El UUID y el correo quedan
+ * vinculados para siempre.
  */
 export async function POST(request: Request) {
   const user = await authenticate(request);
@@ -24,6 +30,7 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => ({}))) as {
       password?: string;
       username?: string;
+      username_confirm?: string;
       phrase?: string;
     };
     if (!body.password) {
@@ -31,6 +38,9 @@ export async function POST(request: Request) {
     }
     if ((body.phrase ?? '').trim().toUpperCase() !== 'ELIMINAR') {
       return NextResponse.json({ success: false, error: 'Escribe ELIMINAR para confirmar.' }, { status: 400 });
+    }
+    if (!body.username_confirm || body.username_confirm.trim().toLowerCase() !== (body.username ?? '').trim().toLowerCase()) {
+      return NextResponse.json({ success: false, error: 'Repite tu nombre de usuario exacto para confirmar.' }, { status: 400 });
     }
 
     // Re-autenticación con la contraseña actual (cliente anónimo, server-side).
@@ -74,12 +84,17 @@ export async function POST(request: Request) {
     const now = Date.now();
     const expiresAt = new Date(now + 15 * 24 * 60 * 60 * 1000).toISOString();
 
-    const { data: profileRow } = await admin
-      .schema('ciszunetwork')
-      .from('profiles')
-      .select('avatar_url')
-      .eq('id', user.userId)
-      .maybeSingle();
+    // Respaldo completo antes de tocar nada.
+    const profilesBackup = await collectAccountBackup(admin, user.userId);
+    const backup = {
+      display_name: metadata.display_name ?? null,
+      username: storedUsername,
+      avatar_url: null as string | null,
+      account_metadata: metadata,
+      removed_public_at: new Date(now).toISOString(),
+      ...profilesBackup,
+    };
+
     const { error: insertError } = await admin
       .from('account_deletions')
       .upsert(
@@ -90,18 +105,13 @@ export async function POST(request: Request) {
           status: 'pending',
           recovered_at: null,
           no_delete_until: null,
-          backup: {
-            display_name: metadata.display_name ?? null,
-            username: storedUsername,
-            avatar_url: (profileRow as { avatar_url?: string | null } | null)?.avatar_url ?? null,
-            removed_public_at: new Date(now).toISOString(),
-          },
+          backup,
         },
         { onConflict: 'user_id' },
       );
     if (insertError) throw insertError;
 
-    // Anonimización pública (el respaldo permite restaurarla al recuperar).
+    // Anonimización pública en todas las webs (respaldo permite restaurarla).
     const suffix = randomInt(0, 1_000_000_000_000).toString().padStart(12, '0');
     const deletedUsername = `deleted-account-${suffix}`;
     const { error: updateError } = await admin.auth.admin.updateUserById(user.userId, {
@@ -109,13 +119,10 @@ export async function POST(request: Request) {
     });
     if (updateError) throw updateError;
 
-    // El perfil público de la web también se anonimiza (nombre/usuario/avatar).
-    const { error: profileError } = await admin
-      .schema('ciszunetwork')
-      .from('profiles')
-      .update({ display_name: 'Deleted Account', username: deletedUsername, avatar_url: null })
-      .eq('id', user.userId);
-    if (profileError && !String(profileError.message).includes('avatar_url')) throw profileError;
+    await anonymizeAccountProfiles(admin, user.userId, deletedUsername);
+
+    // Suspensión: cualquier sesión activa se invalida.
+    await revokeAccountSessions(admin, user.userId);
 
     return NextResponse.json({ success: true, expiresAt });
   } catch (err) {

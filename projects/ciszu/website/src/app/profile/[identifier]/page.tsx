@@ -40,6 +40,10 @@ export default function ProfilePage() {
   const [accountTags, setAccountTags] = useState<string[]>([]);
   const [userRole, setUserRole] = useState<string | null>(null);
   const [isBot, setIsBot] = useState(false);
+  const [accessChecked, setAccessChecked] = useState(false);
+  const [unlocked, setUnlocked] = useState(false);
+  const [lockPass, setLockPass] = useState('');
+  const [lockBusy, setLockBusy] = useState(false);
 
   useEffect(() => {
     if (!profile?.id) return;
@@ -59,6 +63,58 @@ export default function ProfilePage() {
     };
   }, [profile?.id]);
 
+
+  const needsLock = (profile?.username ?? '').toLowerCase() === 'ciszukoantony';
+
+  useEffect(() => {
+    if (!profile) return;
+    if (!needsLock) {
+      setAccessChecked(true);
+      return;
+    }
+    let alive = true;
+    setAccessChecked(false);
+    fetch('/api/profile/access', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : { unlocked: false }))
+      .then((json: { unlocked?: boolean }) => {
+        if (!alive) return;
+        setUnlocked(Boolean(json.unlocked));
+        setAccessChecked(true);
+      })
+      .catch(() => {
+        if (!alive) return;
+        setUnlocked(false);
+        setAccessChecked(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [profile, needsLock]);
+
+  const submitLock = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (lockBusy) return;
+    setLockBusy(true);
+    try {
+      const res = await fetch('/api/profile/access', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: lockPass }),
+      });
+      if (!res.ok) {
+        // Contraseña incorrecta: se sale del perfil.
+        window.location.replace('/');
+        return;
+      }
+      setUnlocked(true);
+      setLockPass('');
+      setAccessChecked(true);
+    } catch {
+      window.location.replace('/');
+    } finally {
+      setLockBusy(false);
+    }
+  };
 
   useEffect(() => {
     let alive = true;
@@ -172,6 +228,46 @@ export default function ProfilePage() {
           >
             {t.common.backToHome}
           </Link>
+        </div>
+      </MainLayout>
+    );
+  }
+
+  if (profile && (profile.username ?? '').toLowerCase() === 'ciszukoantony' && (!accessChecked || !unlocked)) {
+    return (
+      <MainLayout>
+        <div className="flex min-h-[70vh] items-center justify-center px-4">
+          <div className="w-full max-w-md rounded-[2rem] border border-neon-blue/30 bg-[#0a0a14]/90 p-8 text-center shadow-[0_0_50px_-15px_rgba(0,212,255,0.55)]">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-neon-blue/40 bg-neon-blue/10 text-2xl">
+              🔒
+            </div>
+            <h1 className="font-header text-lg font-black uppercase tracking-wider text-white">Perfil restringido</h1>
+            <p className="mt-2 text-xs leading-relaxed text-white/55">
+              {accessChecked
+                ? 'Este perfil está protegido. Introduce la contraseña de acceso (CZP-…) para entrar. Si es incorrecta, saldrás del perfil.'
+                : 'Comprobando acceso…'}
+            </p>
+            {accessChecked && (
+              <form onSubmit={(event) => void submitLock(event)} className="mt-5 space-y-3">
+                <input
+                  type="password"
+                  value={lockPass}
+                  onChange={(event) => setLockPass(event.target.value)}
+                  autoFocus
+                  autoComplete="off"
+                  placeholder="CZP-…"
+                  className="w-full rounded-xl border border-white/15 bg-black/50 px-4 py-3 text-center font-mono text-sm text-white outline-none transition placeholder:text-white/25 focus:border-neon-blue/60"
+                />
+                <button
+                  type="submit"
+                  disabled={lockBusy || lockPass.length === 0}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 via-fuchsia-500 to-blue-500 px-5 py-3 font-header text-xs font-black uppercase tracking-widest text-white transition hover:brightness-110 disabled:opacity-40"
+                >
+                  {lockBusy ? 'Verificando…' : 'Entrar al perfil'}
+                </button>
+              </form>
+            )}
+          </div>
         </div>
       </MainLayout>
     );

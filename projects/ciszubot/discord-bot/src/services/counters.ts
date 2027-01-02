@@ -87,11 +87,18 @@ export async function syncGuildCounters(guild: Guild): Promise<number> {
   if (!cfg.counters || cfg.counters.length === 0) return 0;
   const counts = await getGuildCounts(guild);
   let changed = 0;
+  let permissionError: unknown = null;
   for (const counter of cfg.counters) {
     if (!isCounterType(counter.type)) continue;
-    const channel = guild.channels.cache.get(counter.channel_id) as
+    let channel = guild.channels.cache.get(counter.channel_id) as
       | { name: string; setName: (name: string) => Promise<unknown> }
       | undefined;
+    if (!channel) {
+      const fetched = await guild.channels.fetch(counter.channel_id).catch(() => null);
+      channel = fetched
+        ? (fetched as unknown as { name: string; setName: (name: string) => Promise<unknown> })
+        : undefined;
+    }
     if (!channel) continue;
     const template = counter.template?.trim() || deriveCounterTemplate(channel.name);
     const name = renderCounterName(template, counts[counter.type]);
@@ -99,11 +106,16 @@ export async function syncGuildCounters(guild: Guild): Promise<number> {
       try {
         await channel.setName(name);
         changed += 1;
-      } catch {
+      } catch (error) {
+        const code = (error as { code?: number } | null)?.code;
+        if (code === 50013 || (error instanceof Error && /missing permissions/i.test(error.message))) {
+          permissionError ??= error;
+        }
         /* sin permiso o rate limit: se reintenta en el siguiente ciclo */
       }
     }
   }
+  if (permissionError) throw permissionError;
   return changed;
 }
 

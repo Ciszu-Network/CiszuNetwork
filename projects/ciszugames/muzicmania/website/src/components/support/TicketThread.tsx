@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Icon, ProfileAvatar, useToast } from '@ciszu/ui';
+import { Icon, IconSelect, ProfileAvatar, useToast } from '@ciszu/ui';
 import { countryLabel } from '@/lib/countries';
 import { deleteTicket, fetchTicket, sendTicketMessage, updateTicket, type SupportMessage, type SupportTicket } from '@/lib/supportApi';
 import { inputClass } from './SupportField';
@@ -267,29 +267,35 @@ export default function TicketThread({
             )}
             {staffControls ? (
               <>
-                <select
+                <IconSelect
                   value={ticket.status}
+                  options={[
+                    { value: 'pending', label: 'Pendiente', icon: <Icon name="clock" size={11} /> },
+                    { value: 'open', label: 'Abierto', icon: <Icon name="message" size={11} /> },
+                    { value: 'in_progress', label: 'En revisión', icon: <Icon name="refresh" size={11} /> },
+                    { value: 'closed', label: 'Cerrado', icon: <Icon name="check" size={11} /> },
+                    { value: 'cancelled', label: 'Cancelado', icon: <Icon name="close" size={11} /> },
+                  ]}
+                  onChange={(value) => { if (!busy) void patch({ status: value }); }}
+                  ariaLabel="Estado del ticket"
                   disabled={busy}
-                  onChange={(e) => void patch({ status: e.target.value })}
-                  className="rounded-lg border border-white/10 bg-black/60 px-2 py-1.5 text-[9px] font-bold uppercase text-white"
-                >
-                  <option value="pending">Pendiente</option>
-                  <option value="open">Abierto</option>
-                  <option value="in_progress">En revision</option>
-                  <option value="closed">Cerrado</option>
-                  <option value="cancelled">Cancelado</option>
-                </select>
-                <select
+                  portal
+                  buttonClassName="!rounded-xl !border-white/15 !bg-black/60 !px-3 !py-2 !text-[9px] !text-white"
+                />
+                <IconSelect
                   value={ticket.priority}
+                  options={[
+                    { value: 'low', label: 'Baja', icon: <Icon name="arrow-back" size={11} /> },
+                    { value: 'normal', label: 'Normal', icon: <Icon name="clock" size={11} /> },
+                    { value: 'high', label: 'Alta', icon: <Icon name="bolt" size={11} /> },
+                    { value: 'critical', label: 'Crítica', icon: <Icon name="flame" size={11} /> },
+                  ]}
+                  onChange={(value) => { if (!busy) void patch({ priority: value }); }}
+                  ariaLabel="Prioridad del ticket"
                   disabled={busy}
-                  onChange={(e) => void patch({ priority: e.target.value })}
-                  className="rounded-lg border border-white/10 bg-black/60 px-2 py-1.5 text-[9px] font-bold uppercase text-white"
-                >
-                  <option value="low">Baja</option>
-                  <option value="normal">Normal</option>
-                  <option value="high">Alta</option>
-                  <option value="critical">Critica</option>
-                </select>
+                  portal
+                  buttonClassName="!rounded-xl !border-white/15 !bg-black/60 !px-3 !py-2 !text-[9px] !text-white"
+                />
               </>
             ) : !closed ? (
               <button type="button" disabled={busy} onClick={() => void patch({ status: 'closed' })} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-emerald-300">

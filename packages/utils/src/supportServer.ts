@@ -11,10 +11,13 @@ const contactLimiter = createRateLimiter({ windowMs: 60_000, max: 6 });
 const supportLimiter = createRateLimiter({ windowMs: 60_000, max: 10 });
 
 const contactSchema = z.object({
+  kind: z.enum(['contact', 'feedback']).optional().default('contact'),
   name: z.string().trim().min(2).max(120),
   email: z.string().trim().email().max(254),
   subject: z.string().trim().min(3).max(160),
-  message: z.string().trim().min(10).max(5000),
+  message: z.string().trim().min(10).max(4000),
+  country: z.string().trim().max(40).optional().default(''),
+  device: z.string().trim().max(160).optional().default(''),
   website: z.string().max(0).optional(),
 });
 
@@ -30,7 +33,7 @@ const supportSchema = z.object({
   device: z.string().trim().max(200).optional().default(''),
   category: z.string().trim().max(80).optional().default('Técnico'),
   subCategory: z.string().trim().max(80).optional().default('Performance'),
-  message: z.string().trim().min(10).max(5000),
+  message: z.string().trim().min(10).max(4000),
 });
 
 function ipOf(request: Request): string {
@@ -48,18 +51,64 @@ function formRows(data: Record<string, unknown>): Record<string, string> {
   return Object.fromEntries(Object.entries(data).map(([key, value]) => [key, String(value ?? '')]));
 }
 
-async function optionalUser(request: Request, site: SupportSiteKey): Promise<{ id?: string; email?: string } | undefined> {
+async function optionalUser(request: Request, site: SupportSiteKey): Promise<{ id?: string; email?: string; username?: string; displayName?: string } | undefined> {
   const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
   if (!token) return undefined;
+  let userId: string | undefined;
+  let email: string | undefined;
   if (token.startsWith('czak')) {
     const resolved = await resolveApiGrantRequest(request, token, site);
-    return resolved ? { id: resolved.auth.userId, email: undefined } : undefined;
+    userId = resolved?.auth.userId;
+  } else {
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!anonKey) return undefined;
+    const auth = createClient(URL_BASE, anonKey, { auth: { persistSession: false } });
+    const { data } = await auth.auth.getUser(token);
+    userId = data.user?.id;
+    email = data.user?.email ?? undefined;
   }
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!anonKey) return undefined;
-  const auth = createClient(URL_BASE, anonKey, { auth: { persistSession: false } });
-  const { data } = await auth.auth.getUser(token);
-  return data.user ? { id: data.user.id, email: data.user.email ?? undefined } : undefined;
+  if (!userId) return undefined;
+  let username: string | undefined;
+  let displayName: string | undefined;
+  try {
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (serviceKey) {
+      const admin = createClient(URL_BASE, serviceKey, { auth: { persistSession: false } });
+      const config = SUPPORT_SITES[site];
+      const { data } = await admin.schema(config.profileSchema).from('profiles')
+        .select('username, display_name').eq('id', userId).maybeSingle();
+      username = (data as { username?: string } | null)?.username ?? undefined;
+      displayName = (data as { display_name?: string } | null)?.display_name ?? undefined;
+    }
+  } catch { /* perfil opcional */ }
+  return { id: userId, email, username, displayName };
+}
+
+async function activeTicketStats(site: SupportSiteKey, userId?: string): Promise<{ activeTickets: number; ticketLimit: number; ticketIndex: number }> {
+  const limit = LIMIT;
+  if (!userId) return { activeTickets: 0, ticketLimit: limit, ticketIndex: 1 };
+  try {
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!serviceKey) return { activeTickets: 0, ticketLimit: limit, ticketIndex: 1 };
+    const admin = createClient(URL_BASE, serviceKey, { auth: { persistSession: false } });
+    const config = SUPPORT_SITES[site];
+    const { data } = await admin.schema(config.schema).from(config.table).select('status').eq('user_id', userId);
+    const active = ((data ?? []) as Array<{ status?: string | null }>).filter((row) => ACTIVE_STATUSES.has(String(row.status ?? ''))).length;
+    return { activeTickets: active, ticketLimit: limit, ticketIndex: active + 1 };
+  } catch {
+    return { activeTickets: 0, ticketLimit: limit, ticketIndex: 1 };
+  }
+}
+
+function readableForm(form: Record<string, string>): Record<string, string> {
+  const labels: Record<string, string> = {
+    kind: 'Tipo de formulario', name: 'Nombre', email: 'Email', subject: 'Asunto', message: 'Mensaje',
+    country: 'País / región', device: 'Dispositivo / navegador', displayName: 'Nombre visible',
+    username: 'Usuario', firstName: 'Nombre', lastName: 'Apellido', region: 'País / región',
+    contactType: 'Tipo de contacto', phone: 'Teléfono', category: 'Categoría', subCategory: 'Subcategoría',
+    website: 'Website',
+  };
+  return Object.fromEntries(Object.entries(form).map(([key, value]) => [labels[key] ?? key, value]));
 }
 
 export async function processContact(request: Request, site: SupportSiteKey): Promise<Response> {
@@ -75,18 +124,40 @@ export async function processContact(request: Request, site: SupportSiteKey): Pr
   if (parsed.data.website) return json({ ok: true });
 
   const user = await optionalUser(request, site);
+  const stats = await activeTicketStats(site, user?.id);
+  const source = parsed.data.kind === 'feedback' ? 'feedback' : 'contact';
+  const reference = `${source === 'feedback' ? 'FEEDBACK' : 'CONTACTO'}-${Date.now().toString(36).toUpperCase()}`;
   const result = await sendContactSupportEmails({
     site,
-    source: 'contact',
+    source,
     name: parsed.data.name,
     email: parsed.data.email,
     subject: parsed.data.subject,
     message: parsed.data.message,
-    form: formRows(parsed.data),
-    ticketId: `CONTACTO-${Date.now().toString(36).toUpperCase()}`,
+    form: readableForm(formRows(parsed.data)),
+    ticketId: reference,
     user,
+    ...stats,
   });
-  return json({ ok: true, email_sent: result.internal, receipt_sent: result.receipt, smailor_inbox_sent: result.smailorInbox });
+  const delivered = result.internal || result.receipt || result.smailorInbox;
+  if (!delivered) {
+    return json({ ok: false, error: 'email_delivery_failed', email_sent: false, receipt_sent: false, smailor_inbox_sent: false }, 502);
+  }
+  return json({ ok: true, source, reference, email_sent: result.internal, receipt_sent: result.receipt, smailor_inbox_sent: result.smailorInbox });
+}
+
+export async function processFeedback(request: Request, site: SupportSiteKey): Promise<Response> {
+  try {
+    const body = await request.clone().json() as Record<string, unknown>;
+    const nextRequest = new Request(request.url, {
+      method: request.method,
+      headers: request.headers,
+      body: JSON.stringify({ ...body, kind: 'feedback' }),
+    });
+    return processContact(nextRequest, site);
+  } catch {
+    return processContact(request, site);
+  }
 }
 
 export async function processSupport(request: Request, site: SupportSiteKey): Promise<Response> {
@@ -187,7 +258,7 @@ export async function processSupport(request: Request, site: SupportSiteKey): Pr
     email: parsed.data.email,
     subject: `${parsed.data.contactType} · ${parsed.data.category}/${parsed.data.subCategory}`,
     message: parsed.data.message,
-    form: formRows(parsed.data),
+    form: readableForm(formRows(parsed.data)),
     ticketId,
     user: {
       id: authData.user.id,

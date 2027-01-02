@@ -50,6 +50,10 @@ export type { CustomLevelDetail, CustomLevelSummary } from '@/lib/editor/editorM
 interface LevelStudioProps {
   userId: string | null;
   initialTab?: Tab;
+  initialTrack?: Track | null;
+  initialTrackNonce?: number;
+  initialLevelId?: string | null;
+  initialLevelNonce?: number;
   onPlay: (level: CustomLevelDetail, options?: { playtest?: boolean }) => void;
   onBack: () => void;
   onEditorPreviewChange?: (playing: boolean) => void;
@@ -252,7 +256,7 @@ function AlbumChip({ level }: { level: CustomLevelSummary }) {
   );
 }
 
-export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBack, onEditorPreviewChange, suspended = false }: LevelStudioProps) {
+export default function LevelStudio({ userId, initialTab = 'mine', initialTrack = null, initialTrackNonce = 0, initialLevelId = null, initialLevelNonce = 0, onPlay, onBack, onEditorPreviewChange, suspended = false }: LevelStudioProps) {
   const { toast } = useToast();
   const debug = useDebugMode();
   const canOfficial = debug.features.officialEditor && Boolean(userId);
@@ -525,6 +529,17 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
     openNew(albumId);
   };
 
+  useEffect(() => {
+    if (!initialTrack || !initialTrackNonce) return;
+    if (!userId) {
+      toast('Inicia sesión para crear un proyecto con esta canción.', 'error');
+      return;
+    }
+    setTab('mine');
+    openEditorWith(createEmptyProject(initialTrack));
+    // El nonce cambia solo cuando el reproductor envía una canción nueva.
+  }, [initialTrackNonce]);
+
   const openNewOfficial = (track: Track) => {
     if (!canOfficial) return;
     openEditorWith({
@@ -591,6 +606,17 @@ export default function LevelStudio({ userId, initialTab = 'mine', onPlay, onBac
       setSaving(false);
     }
   };
+
+  useEffect(() => {
+    if (!initialLevelId || !initialLevelNonce) return;
+    if (!userId) {
+      toast('Inicia sesión para editar tus niveles.', 'error');
+      return;
+    }
+    setTab('mine');
+    void openEdit(initialLevelId);
+    // El nonce cambia solo cuando otra vista solicita abrir un nivel concreto.
+  }, [initialLevelNonce]);
 
   const patchLevel = async (id: string, body: Record<string, unknown>, success: string) => {
     setSaving(true);

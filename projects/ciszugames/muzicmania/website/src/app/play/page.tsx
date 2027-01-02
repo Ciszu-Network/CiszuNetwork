@@ -69,9 +69,45 @@ import { SeasonCurrencyCounter } from '@/components/season/SeasonUi';
 import { MissionsModal } from '@/components/economy/MissionsPanel';
 import AchievementsModal from '@/components/profile/AchievementsModal';
 import LevelMiniPlayer from '@/components/play/LevelMiniPlayer';
+import AlbumSelectorModal from '@/components/play/AlbumSelectorModal';
+import AlbumDetailPanel from '@/components/play/AlbumDetailPanel';
+import AlbumInfoModal from '@/components/play/AlbumInfoModal';
+import RankedResultModal, { type RankedUiResult } from '@/components/ranked/RankedResultModal';
+import RankedProgressModal from '@/components/ranked/RankedProgressModal';
+import ThreeDotMenu, { type MenuAction } from '@/components/play/ThreeDotMenu';
+import ReportModal, { type ReportTargetType } from '@/components/play/ReportModal';
+import ShareModal, { type ShareTarget } from '@/components/share/ShareModal';
+import {
+  albumEntryKey,
+  albumSanityStatus,
+  albumStats,
+  buildAlbumEntries,
+  buildAlbumQueue,
+  checkUnlockInstruction,
+  checkUnlockRequirements,
+  combineUnlockChecks,
+  loadAlbumConfig,
+  sanitizeAlbumConfig,
+  type AlbumEntry,
+  type AlbumGauntletConfig,
+  type AlbumQueueItem,
+  type AlbumTrack,
+  type UnlockCheck,
+  type UnlockContext,
+} from '@/lib/albums/albumMode';
 import { preloadLevelAssets } from '@/lib/play/preload';
+import { formatForMode } from '@/lib/ranked/rankedSystem';
 import { loadPreferences, updatePreferences, isLangAvailable, reloadAfterPrefChange } from '@/lib/preferences';
 import { useToast, useActivityGuard, useDebugMode, Icon, LANGUAGE_OPTIONS, PresenceBadge, ProfileAvatar, ProfileFrame, ProfileName, SettingsDashboard, isLauncherRuntime, isInternalMuzicmaniaUrl, getMobileAppRuntime, openInAppBrowser } from '@ciszu/ui';
+
+const DIFFICULTY_LABEL: Record<string, string> = {
+  Easy: 'Fácil',
+  Normal: 'Normal',
+  Hard: 'Difícil',
+  Convert: 'Muy difícil',
+  Expert: 'Experto',
+  Unclassified: 'Sin clasificar',
+};
 
 const COMPLEXITY_META: Record<string, { color: string; icon: string }> = {
   easy: { color: '#34d399', icon: 'sparkles' },
@@ -248,6 +284,17 @@ interface LocalDuelAttempt {
   grade: string;
 }
 
+interface AlbumRunState {
+  album: AlbumEntry;
+  config: AlbumGauntletConfig;
+  queue: AlbumQueueItem[];
+  position: number;
+  results: Array<{ trackId: string; title: string; score: number; accuracy: number; grade: string; failed: boolean }>;
+  sane: boolean;
+  startedAt: number;
+  completedNotified?: boolean;
+}
+
 interface LocalDuelState {
   track: Track;
   turn: 1 | 2;
@@ -339,6 +386,7 @@ function PlayPageContent() {
   const [levelParam] = useQueryState('level');
   const [studioParam] = useQueryState('studio');
   const [eventParam] = useQueryState('event');
+  const [albumParam] = useQueryState('album');
   const initialTrackParam = trackParam;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pixiContainerRef = useRef<HTMLDivElement | null>(null);
@@ -357,6 +405,8 @@ function PlayPageContent() {
   const skipSaveRef = useRef(false);
   const officialOverridesRef = useRef<Record<string, LoadedLevel>>({});
   const multiplayerRoomRef = useRef<string | null>(null);
+  const onlineResultRoomRef = useRef<string | null>(null);
+  const handleGameFinishedRef = useRef<() => void>(() => {});
   const activeEventKeyRef = useRef<string | null>(null);
   const eventStartedForRef = useRef<string | null>(null);
   const playtestTrackIdRef = useRef<string | null>(null);
@@ -573,7 +623,8 @@ function PlayPageContent() {
   const [globalRecord, setGlobalRecord] = useState<{ score: number; user: string } | null>(null);
   const [onlineRecord, setOnlineRecord] = useState<number | null>(null);
   const [originFilter, setOriginFilter] = useState<'all' | 'official' | 'community'>('all');
-  const [communityAlbums, setCommunityAlbums] = useState<Array<{ id: string; name: string; cover_url?: string | null }>>([]);
+  const [unlockFilter, setUnlockFilter] = useState<'all' | 'unlocked' | 'locked'>('all');
+  const [communityAlbums, setCommunityAlbums] = useState<Array<{ id: string; user_id?: string; name: string; description?: string; cover_url?: string | null; owner?: { display_name?: string | null; username?: string | null } | null; explicit_order?: boolean; unlock_by_order?: boolean; unlock_requirements?: unknown; unlock_by_instruction?: unknown; created_at?: string; updated_at?: string }>>([]);
   const { isOnline: isNetworkOnline, checkConnection, startRetry, stopRetry } = useNetworkStatus();
   const [isDisconnected, setIsDisconnected] = useState(false);
   const [disconnectRetryCount, setDisconnectRetryCount] = useState(0);
@@ -701,7 +752,7 @@ function PlayPageContent() {
         .then((response) => (response.ok ? response.json() : null))
         .then((data: { albums?: Array<{ id: string; name: string; cover_url?: string | null }> } | null) => {
           if (!alive) return;
-          setCommunityAlbums(Array.isArray(data?.albums) ? data!.albums : []);
+          setCommunityAlbums(Array.isArray(data?.albums) ? data!.albums as typeof communityAlbums : []);
         })
         .catch(() => undefined);
     };
@@ -714,7 +765,7 @@ function PlayPageContent() {
     };
   }, []);
 
-  const communitySelectorTracks = useMemo<Array<Track & { official?: boolean; uploadedBy?: string; albumCover?: string | null; publisher?: CustomLevelSummary['publisher']; speeds?: Partial<Record<ChartComplexity, number>> }>>(() => communityLevels.map((level) => {
+  const communitySelectorTracks = useMemo<Array<Track & { official?: boolean; uploadedBy?: string; albumCover?: string | null; publisher?: CustomLevelSummary['publisher']; publisherVerified?: boolean; speeds?: Partial<Record<ChartComplexity, number>> }>>(() => communityLevels.map((level) => {
     const base = level.track_id ? TRACKS_DATA.find((item) => item.id === level.track_id) : undefined;
     const durationSec = Number(level.duration_sec) > 0 ? Number(level.duration_sec) : (base?.duration_sec ?? 180);
     const uploadedBy = level.official ? 'MuzicMania' : (level.uploaded_by || level.publisher?.display_name || level.publisher?.username || 'Sin declarar');
@@ -767,8 +818,18 @@ function PlayPageContent() {
       release_date: (level.created_at || base?.release_date || '').slice(0, 10),
       official: Boolean(level.official),
       uploadedBy,
+      albumId: level.album_id ?? level.album?.id ?? null,
       albumCover: level.album?.cover_url || level.cover_url || null,
       publisher: level.publisher ?? null,
+      publisherVerified: Boolean((level as unknown as Record<string, unknown>).publisher_verified),
+      availableComplexities: {
+        easy: Boolean(Number(level.easy_speed) > 0),
+        normal: true,
+        hard: Boolean(Number(level.hard_speed) > 0),
+      },
+      unlockByOrder: Boolean((level as unknown as Record<string, unknown>).unlock_by_order),
+      unlockRequirements: (level as unknown as Record<string, unknown>).unlock_requirements as never,
+      unlockByInstruction: (level as unknown as Record<string, unknown>).unlock_by_instruction as never,
       speeds: {
         easy: clampChartSpeed(level.easy_speed, COMPLEXITY_SPEEDS.easy),
         normal: clampChartSpeed(level.normal_speed, COMPLEXITY_SPEEDS.normal),
@@ -777,39 +838,27 @@ function PlayPageContent() {
     };
   }), [communityLevels]);
 
-  const selectorTracks = useMemo<Array<Track & { official?: boolean; uploadedBy?: string; albumCover?: string | null }>>(
-    () => [...TRACKS_DATA.map((track) => ({ ...track, official: true, uploadedBy: 'MuzicMania', albumCover: track.cover_url || null, speeds: COMPLEXITY_SPEEDS })), ...communitySelectorTracks],
+  const selectorTracks = useMemo<AlbumTrack[]>(
+    () => [
+      ...TRACKS_DATA.map((track) => ({
+        ...track,
+        official: true,
+        uploadedBy: 'MuzicMania',
+        albumKey: `official:${track.album}`,
+        albumCover: track.cover_url || null,
+        availableComplexities: { easy: true, normal: true, hard: true },
+        speeds: COMPLEXITY_SPEEDS,
+      })),
+      ...communitySelectorTracks,
+    ],
     [communitySelectorTracks],
   );
+  const selectorAlbums = useMemo(() => buildAlbumEntries(selectorTracks, communityAlbums), [selectorTracks, communityAlbums]);
 
-  const albumOptions = useMemo(() => {
-    const map = new Map<string, { name: string; cover: string; group: 'official' | 'community' }>();
-    for (const track of TRACKS_DATA) {
-      if (!map.has(track.album)) {
-        map.set(track.album, { name: track.album, cover: track.cover_url || trackCover(track.id), group: 'official' });
-      }
-    }
-    for (const album of communityAlbums) {
-      const name = album.name?.trim();
-      if (!name) continue;
-      const existing = map.get(name);
-      map.set(name, {
-        name,
-        cover: album.cover_url || existing?.cover || '',
-        group: existing?.group === 'official' ? 'official' : 'community',
-      });
-    }
-    for (const track of communitySelectorTracks) {
-      const name = track.album?.trim() || 'Álbum no declarado';
-      const existing = map.get(name);
-      const cover = name === 'Álbum no declarado'
-        ? ''
-        : (track.albumCover || track.cover_url || existing?.cover || trackCover(track.id.replace(/^community_/, '')));
-      if (!existing) map.set(name, { name, cover, group: 'community' });
-      else if (!existing.cover && cover) existing.cover = cover;
-    }
-    return Array.from(map.values());
-  }, [communityAlbums, communitySelectorTracks]);
+  const albumOptions = useMemo(
+    () => selectorAlbums.map((album) => ({ name: album.name, cover: album.cover, group: album.group })),
+    [selectorAlbums],
+  );
 
   const [isConfigOpen, setIsConfigOpen] = useState(false);
   const [rhythmorConfigOpen, setRhythmorConfigOpen] = useState(false);
@@ -928,7 +977,30 @@ function PlayPageContent() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDifficulties, setSelectedDifficulties] = useState<string[]>([]);
   const [filterCategory, setFilterCategory] = useState<'all' | 'favorites' | 'recent' | 'recommended' | 'top_likes' | 'most_played' | 'popular_day' | 'popular_week' | 'popular_month' | 'popular_year' | 'playlist' | 'speed'>('all');
-  const [speedFilter, setSpeedFilter] = useState<'all' | 'slow' | 'normal' | 'fast'>('all');
+  const [speedFilter, setSpeedFilter] = useState<'all' | 'slow' | 'normal' | 'fast' | 'custom'>('all');
+  const [customSpeedFilter, setCustomSpeedFilter] = useState('1.2');
+  const [selectorMode, setSelectorMode] = useState<'tracks' | 'albums'>('tracks');
+  const [selectedAlbumId, setSelectedAlbumId] = useState<string | null>(null);
+  const [selectedAlbumKeys, setSelectedAlbumKeys] = useState<string[]>([]);
+  const [favoriteAlbums, setFavoriteAlbums] = useState<string[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try { return JSON.parse(window.localStorage.getItem('muzic_favorite_albums') || '[]') as string[]; } catch { return []; }
+  });
+  const [albumLikesCounts, setAlbumLikesCounts] = useState<Record<string, number>>({});
+  const [unlockContext, setUnlockContext] = useState<UnlockContext>({ completedAlbums: [], completedTracks: [], profile: null });
+  const [albumInfoAlbum, setAlbumInfoAlbum] = useState<AlbumEntry | null>(null);
+  const [miniPlayerPlaying, setMiniPlayerPlaying] = useState(false);
+  const [rankedResult, setRankedResult] = useState<RankedUiResult | null>(null);
+  const [rankedRoadmapOpen, setRankedRoadmapOpen] = useState(false);
+  const [editorSeedTrack, setEditorSeedTrack] = useState<Track | null>(null);
+  const [editorSeedNonce, setEditorSeedNonce] = useState(0);
+  const [editorSeedLevelId, setEditorSeedLevelId] = useState<string | null>(null);
+  const [editorSeedLevelNonce, setEditorSeedLevelNonce] = useState(0);
+  const [reportModal, setReportModal] = useState<{ targetType: ReportTargetType; target: string; label: string; targetRef?: string } | null>(null);
+  const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null);
+  const [albumRun, setAlbumRun] = useState<AlbumRunState | null>(null);
+  const albumRunRef = useRef<AlbumRunState | null>(null);
+  const albumRunCompletionRef = useRef<string | null>(null);
   const [selectedAlbums, setSelectedAlbums] = useState<string[]>([]);
   const [isAlbumsOpen, setIsAlbumsOpen] = useState(false);
   const [isOriginOpen, setIsOriginOpen] = useState(false);
@@ -1935,7 +2007,7 @@ function PlayPageContent() {
   // Reset page to 1 when filters/search change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, filterCategory, selectedDifficulties, selectedAlbums, searchUser, originFilter, speedFilter, selectedComplexity, selectedPlaylist, sortOrder]);
+  }, [searchQuery, filterCategory, selectedDifficulties, selectedAlbums, selectedAlbumKeys, selectorMode, searchUser, originFilter, unlockFilter, speedFilter, customSpeedFilter, selectedComplexity, selectedPlaylist, sortOrder]);
 
   // Click outside handlers for dropdowns
   useEffect(() => {
@@ -1986,13 +2058,16 @@ function PlayPageContent() {
   const optionsOverlayOpen = isConfigOpen || rhythmorConfigOpen || isHelpOpen || isInfoOpen || isCreditsOpen
     || isRedesOpen || isMissionsOpen || isAchievementsOpen || isInventarioOpen || isAuthWarningOpen || isLeaderboardOpen || isPlaylistModalOpen
     || isPassOpen || isAccountOpen || isPremiumOpen;
+  const miniPlayerActive = miniPlayerPlaying && (phase === 'solo' || phase === 'local') && !optionsOverlayOpen;
   const desiredStageTrack = optionsOverlayOpen
     ? OPTIONS_THEME.trackId
-    : phase === 'game'
-      ? (activeGameState.isPaused ? PAUSE_THEME.trackId : null)
-      : phase === 'crear' && editorPreviewActive
-        ? null
-        : themeForPhase(phase).trackId;
+    : miniPlayerActive
+      ? null
+      : phase === 'game'
+        ? (activeGameState.isPaused ? PAUSE_THEME.trackId : null)
+        : phase === 'crear' && editorPreviewActive
+          ? null
+          : themeForPhase(phase).trackId;
 
   useEffect(() => {
     if (!isMounted) return;
@@ -2007,7 +2082,7 @@ function PlayPageContent() {
     if (!isMusicPlaying || currentTrack !== desiredStageTrack) {
       playGlobalMusic(desiredStageTrack);
     }
-  }, [phase, isMounted, isBooting, isMusicPlaying, currentTrack, activeGameState.isPaused, optionsOverlayOpen, desiredStageTrack, pauseGlobalMusic, playGlobalMusic]);
+  }, [phase, isMounted, isBooting, isMusicPlaying, currentTrack, activeGameState.isPaused, optionsOverlayOpen, miniPlayerPlaying, desiredStageTrack, pauseGlobalMusic, playGlobalMusic]);
 
   // Modal de noticias inteligente: se abre al entrar al hub si hay novedades pendientes.
   useEffect(() => {
@@ -2075,6 +2150,274 @@ function PlayPageContent() {
     debugFrameRef.current = requestAnimationFrame(frame);
     return () => { running = false; cancelAnimationFrame(debugFrameRef.current); };
   }, [showDebug]);
+
+  useEffect(() => {
+    try { window.localStorage.setItem('muzic_favorite_albums', JSON.stringify(favoriteAlbums)); } catch { /* storage */ }
+  }, [favoriteAlbums]);
+
+  useEffect(() => {
+    let alive = true;
+    const loadUnlocks = () => {
+      const headers: Record<string, string> = {};
+      void (async () => {
+        try {
+          const { data: sessionData } = await supabase.auth.getSession();
+          const token = sessionData?.session?.access_token;
+          if (token) headers.Authorization = `Bearer ${token}`;
+          const response = await fetch('/api/albums/unlocks', { cache: 'no-store', headers });
+          if (!response.ok) return;
+          const data = await response.json() as {
+            completedAlbums?: string[];
+            completedTracks?: string[];
+            likedAlbums?: string[];
+            profile?: UnlockContext['profile'];
+          } | null;
+          if (!alive || !data) return;
+          setUnlockContext({
+            completedAlbums: Array.isArray(data.completedAlbums) ? data.completedAlbums : [],
+            completedTracks: Array.isArray(data.completedTracks) ? data.completedTracks : [],
+            profile: data.profile ?? null,
+          });
+          if (Array.isArray(data.likedAlbums) && data.likedAlbums.length > 0) {
+            setFavoriteAlbums((prev) => Array.from(new Set([...prev, ...data.likedAlbums!])));
+          }
+        } catch { /* sin contexto de desbloqueo */ }
+      })();
+    };
+    void loadUnlocks();
+    const onRefresh = () => loadUnlocks();
+    window.addEventListener('muzic:album-progress', onRefresh);
+    window.addEventListener('muzic:season-refresh', onRefresh);
+    return () => {
+      alive = false;
+      window.removeEventListener('muzic:album-progress', onRefresh);
+      window.removeEventListener('muzic:season-refresh', onRefresh);
+    };
+  }, [user?.id]);
+
+  useEffect(() => {
+    albumRunRef.current = albumRun;
+  }, [albumRun]);
+
+  useEffect(() => {
+    if (!albumRun || !albumRun.sane || phase !== 'results') return;
+    if (albumRun.results.length < albumRun.queue.length) return;
+    if (albumRun.results.some((result) => result.failed)) return;
+    const key = `${albumRun.startedAt}:${albumRun.album.id}`;
+    if (albumRunCompletionRef.current === key) return;
+    albumRunCompletionRef.current = key;
+    const album = albumRun.album;
+    void (async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        if (!token) return;
+        const albumKey = albumEntryKey(album);
+        const response = await fetch('/api/albums/complete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            album_key: albumKey,
+            album_id: album.group === 'community' && /^[0-9a-f-]{36}$/i.test(album.id) ? album.id : null,
+            album_name: album.name,
+            sanity: true,
+          }),
+        });
+        if (response.ok) {
+          toast(`¡Álbum completado! ${album.name} quedó registrado en tu progreso.`, 'success');
+          window.dispatchEvent(new Event('muzic:album-progress'));
+        }
+      } catch { /* la completion no rompe los resultados */ }
+    })();
+  }, [albumRun, phase, toast]);
+
+  const albumUnlockCheck = useCallback((album: AlbumEntry): UnlockCheck => {
+    const orderCheck = album.unlockByOrder || Boolean(album.unlockRequirements?.albums?.length || album.unlockRequirements?.tracks?.length)
+      ? checkUnlockRequirements(album.unlockRequirements, unlockContext)
+      : { unlocked: true, missingAlbums: [], missingTracks: [], missingInstructions: [], reasons: [] };
+    return combineUnlockChecks(orderCheck, checkUnlockInstruction(album.unlockByInstruction, unlockContext));
+  }, [unlockContext]);
+
+  const trackUnlockCheck = useCallback((track: AlbumTrack): UnlockCheck => {
+    const orderCheck = track.unlockByOrder || Boolean(track.unlockRequirements?.albums?.length || track.unlockRequirements?.tracks?.length)
+      ? checkUnlockRequirements(track.unlockRequirements, unlockContext)
+      : { unlocked: true, missingAlbums: [], missingTracks: [], missingInstructions: [], reasons: [] };
+    return combineUnlockChecks(orderCheck, checkUnlockInstruction(track.unlockByInstruction, unlockContext));
+  }, [unlockContext]);
+
+  const toggleFavoriteAlbum = useCallback(async (album: AlbumEntry) => {
+    const key = albumEntryKey(album);
+    const desired = !favoriteAlbums.includes(key);
+    setFavoriteAlbums((current) => desired ? [...current, key] : current.filter((item) => item !== key));
+    setAlbumLikesCounts((current) => ({ ...current, [key]: Math.max(0, (current[key] ?? albumStats(album).totalLikes) + (desired ? 1 : -1)) }));
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) return;
+      const response = await fetch('/api/albums/like', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ album_key: key, liked: desired }),
+      });
+      const body = (await response.json().catch(() => ({}))) as { likes?: number };
+      if (response.ok && typeof body.likes === 'number') {
+        setAlbumLikesCounts((current) => ({ ...current, [key]: body.likes as number }));
+      }
+    } catch { /* contador local */ }
+  }, [favoriteAlbums]);
+
+  const openAlbumInfoByTrack = useCallback((track: Track | null) => {
+    if (!track) return;
+    const found = selectorAlbums.find((album) => album.tracks.some((item) => item.id === track.id))
+      ?? selectorAlbums.find((album) => album.name === track.album);
+    if (found) setAlbumInfoAlbum(found);
+  }, [selectorAlbums]);
+
+  const authHeader = useCallback(async (): Promise<Record<string, string>> => {
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      return token ? { Authorization: `Bearer ${token}` } : {};
+    } catch { return {}; }
+  }, []);
+
+  const menuProfileFor = useCallback(async (kind: 'author' | 'uploader', track: Track) => {
+    const direct = track.id.startsWith('community_') ? communityLevels.find((level) => `community_${level.id}` === track.id) : null;
+    const localAuthor = track.id.startsWith('community_') ? (track.artist || 'Sin autor declarado') : 'MuzicMania';
+    const localUploader = track.id.startsWith('community_') ? ((track as { uploadedBy?: string }).uploadedBy || 'Sin declarar') : 'MuzicMania';
+    const name = kind === 'uploader' ? localUploader : localAuthor;
+    if (selectedTrack?.id === track.id) {
+      const cached = resolvedTrackProfiles[kind];
+      if (cached) return cached;
+    }
+    if (kind === 'uploader' && direct?.user_id) {
+      return fetchProfileLookup({ userId: direct.user_id });
+    }
+    if (kind === 'author' && direct?.artist_user_id) {
+      return fetchProfileLookup({ userId: direct.artist_user_id });
+    }
+    return fetchProfileLookup({ q: name });
+  }, [communityLevels, resolvedTrackProfiles, selectedTrack?.id]);
+
+  const followMenuProfile = useCallback(async (kind: 'author' | 'uploader', track: Track) => {
+    if (!user?.id) { toast('Inicia sesión para seguir a este artista.', 'error'); return; }
+    const name = kind === 'uploader' ? (track.id.startsWith('community_') ? ((track as { uploadedBy?: string }).uploadedBy || track.artist) : 'MuzicMania') : track.artist;
+    const profile = await menuProfileFor(kind, track);
+    if (!profile?.id) { toast('Esta identidad no está asociada a una cuenta de MuzicMania.', 'error'); return; }
+    const response = await fetch('/api/follow', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+      body: JSON.stringify({ userId: profile.id }),
+    });
+    if (!response.ok) { toast('No se pudo seguir a esta cuenta.', 'error'); return; }
+    toast(`Ahora sigues a ${profile.display_name || profile.username || name}.`, 'success');
+  }, [authHeader, menuProfileFor, toast, user?.id]);
+
+  const toggleBlockMenuProfile = useCallback(async (kind: 'author' | 'uploader', track: Track) => {
+    if (!user?.id) { toast('Inicia sesión para bloquear a este artista o publicador.', 'error'); return; }
+    const profile = await menuProfileFor(kind, track);
+    if (!profile?.id) { toast('Esta identidad no está asociada a una cuenta de MuzicMania.', 'error'); return; }
+    try {
+      const headers = await authHeader();
+      const stateRes = await fetch(`/api/relations/block?targetId=${encodeURIComponent(profile.id)}`, { cache: 'no-store', headers });
+      const stateBody = await stateRes.json().catch(() => ({})) as { blocked?: boolean };
+      const currentlyBlocked = Boolean(stateBody.blocked);
+      const response = await fetch('/api/relations/block', {
+        method: currentlyBlocked ? 'DELETE' : 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify({ targetId: profile.id }),
+      });
+      if (!response.ok) { toast('No se pudo actualizar el bloqueo.', 'error'); return; }
+      toast(currentlyBlocked ? `Desbloqueaste a ${profile.display_name || profile.username || 'esta cuenta'}.` : `Bloqueaste a ${profile.display_name || profile.username || 'esta cuenta'}.`, 'success');
+    } catch {
+      toast('No se pudo actualizar el bloqueo.', 'error');
+    }
+  }, [authHeader, menuProfileFor, toast, user?.id]);
+
+  const resendArtistCertificate = useCallback(async (levelId: string) => {
+    if (!user?.id) { toast('Inicia sesión para reenviar el certificado de artista.', 'error'); return; }
+    const response = await fetch('/api/artist-mentions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+      body: JSON.stringify({ action: 'resend', level_id: levelId }),
+    });
+    const body = await response.json().catch(() => ({})) as { error?: string; already?: boolean; status?: string };
+    if (!response.ok) {
+      const map: Record<string, string> = { no_artist_linked: 'Este nivel no tiene un artista enlazado. Edítalo en Rhythmor para asignarlo.', forbidden: 'Solo el publicador dueño del nivel puede reenviar el certificado.' };
+      toast(map[body.error ?? ''] || 'No se pudo reenviar el certificado de artista.', 'error');
+      return;
+    }
+    toast(body.already ? 'El artista ya aceptó este certificado.' : 'Notificación de certificado de artista reenviada.', 'success');
+  }, [authHeader, toast, user?.id]);
+
+  const revokeArtistCertificate = useCallback(async (levelId: string) => {
+    if (!user?.id) { toast('Inicia sesión para quitar el certificado de artista.', 'error'); return; }
+    if (typeof window !== 'undefined' && !window.confirm('¿Quitar el certificado y crédito de artista de este nivel? El artista recibirá una notificación.')) return;
+    const response = await fetch('/api/artist-mentions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+      body: JSON.stringify({ action: 'revoke', level_id: levelId }),
+    });
+    const body = await response.json().catch(() => ({})) as { error?: string };
+    if (!response.ok) {
+      toast(body.error === 'forbidden' ? 'Solo el publicador dueño del nivel puede quitar el certificado.' : 'No se pudo quitar el certificado de artista.', 'error');
+      return;
+    }
+    setCommunityLevels((current) => current.map((level) => level.id === levelId ? { ...level, artist_user_id: null } : level));
+    toast('Certificado de artista retirado del nivel.', 'success');
+  }, [authHeader, toast, user?.id]);
+
+  const shareProfileForTrack = useCallback(async (kind: 'author' | 'uploader', track: Track) => {
+    const profile = await menuProfileFor(kind, track);
+    const name = kind === 'uploader' ? ((track as { uploadedBy?: string }).uploadedBy || track.artist) : track.artist;
+    if (!profile?.id && !profile?.username) {
+      toast(`${kind === 'uploader' ? 'El publicador' : 'El artista'} no está asociado a una cuenta de MuzicMania.`, 'error');
+      return;
+    }
+    const url = profile.username
+      ? `${window.location.origin}/profile/@${encodeURIComponent(profile.username)}`
+      : `${window.location.origin}/profile/${encodeURIComponent(profile.id)}`;
+    setShareTarget({
+      title: `${profile.display_name || profile.username || name} · MuzicMania`,
+      text: `Mira el perfil de ${kind === 'uploader' ? 'publicador' : 'artista'} de ${profile.display_name || profile.username || name} en MuzicMania.`,
+      url,
+    });
+  }, [menuProfileFor, toast]);
+
+  const trackMenuActions = useCallback((track: Track): MenuAction[] => {
+    const localLevel = track.id.startsWith('community_') ? communityLevels.find((level) => level.id === track.id.slice('community_'.length)) : null;
+    const isOwnPublished = Boolean(localLevel && user?.id && localLevel.user_id === user.id && localLevel.status === 'published' && !localLevel.archived);
+    const authorName = track.id.startsWith('community_') ? (track.artist || 'Sin autor declarado') : 'MuzicMania';
+    const uploaderName = track.id.startsWith('community_') ? ((track as { uploadedBy?: string }).uploadedBy || 'Sin declarar') : 'MuzicMania';
+    const hasArtistLink = Boolean(localLevel?.artist_user_id);
+    return [
+      { id: 'open', label: 'Abrir detalle', description: 'Ver información completa del track', icon: 'info', onSelect: () => { setSelectorMode('tracks'); setSelectedAlbumId(null); setSelectedTrack(track); } },
+      { id: 'play', label: 'Jugar ahora', description: 'Iniciar quickplay del track', icon: 'play', color: '#22d3ee', onSelect: () => { startTrackFromSelector(track); } },
+      { id: 'share', label: 'Compartir track', description: 'Compartir del sistema, copiar enlace o QR', icon: 'share', color: '#38bdf8', onSelect: () => {
+        const localLevelId = track.id.startsWith('community_') ? track.id.slice('community_'.length) : null;
+        const url = `${window.location.origin}/play?${localLevelId ? `level=${encodeURIComponent(localLevelId)}` : `track=${encodeURIComponent(track.id)}`}`;
+        setShareTarget({ title: `${track.name} · MuzicMania`, text: `Juega "${track.name}" en MuzicMania — dificultad ${track.difficulty}, ${track.bpm} BPM.`, url });
+      } },
+      { id: 'follow-artist', label: 'Seguir artista', description: authorName, icon: 'user', color: '#a855f7', hidden: authorName === 'MuzicMania' || authorName === uploaderName, onSelect: () => followMenuProfile('author', track) },
+      { id: 'follow-publisher', label: 'Seguir publicador', description: uploaderName, icon: 'users', color: '#38bdf8', hidden: uploaderName === 'MuzicMania', onSelect: () => followMenuProfile('uploader', track) },
+      { id: 'block-artist', label: 'Bloquear / desbloquear artista', icon: 'shield', color: '#fb7185', hidden: authorName === 'MuzicMania', onSelect: () => toggleBlockMenuProfile('author', track) },
+      { id: 'block-publisher', label: 'Bloquear / desbloquear publicador', icon: 'lock', color: '#fb7185', hidden: uploaderName === 'MuzicMania', onSelect: () => toggleBlockMenuProfile('uploader', track) },
+      { id: 'edit', label: 'Editar nivel publicado', description: 'Abrir en Rhythmor', icon: 'edit', color: '#34d399', hidden: !isOwnPublished, onSelect: async () => {
+        if (!localLevel) return;
+        setEditorSeedLevelId(localLevel.id);
+        setEditorSeedLevelNonce((value) => value + 1);
+        setStudioMounted(true);
+        setPhase('crear');
+      } },
+      { id: 'resend-artist', label: hasArtistLink ? 'Reenviar certificado de artista' : 'Certificado de artista', description: hasArtistLink ? 'Reenviar notificación de aceptación' : 'Asigna un artista en el editor para emitirlo', icon: 'verified', color: '#e879f9', hidden: !isOwnPublished, disabled: !hasArtistLink, onSelect: async () => { if (localLevel) await resendArtistCertificate(localLevel.id); } },
+      { id: 'revoke-artist', label: 'Quitar certificado de artista', description: 'Retira el crédito y notifica al artista', icon: 'close', color: '#fb7185', hidden: !isOwnPublished || !hasArtistLink, onSelect: async () => { if (localLevel) await revokeArtistCertificate(localLevel.id); } },
+      { id: 'share-artist', label: 'Compartir perfil de artista', description: authorName, icon: 'share', color: '#a855f7', hidden: authorName === 'MuzicMania', onSelect: () => shareProfileForTrack('author', track) },
+      { id: 'share-publisher', label: 'Compartir perfil de publicador', description: uploaderName, icon: 'share', color: '#38bdf8', hidden: uploaderName === 'MuzicMania', onSelect: () => shareProfileForTrack('uploader', track) },
+      { id: 'report-level', label: 'Denunciar nivel', description: 'Incluye copyright y contenido robado', icon: 'flag', color: '#f43f5e', danger: true, onSelect: () => setReportModal({ targetType: 'level', target: `level:${track.id}`, label: track.name, targetRef: track.id }) },
+      { id: 'report-artist', label: 'Denunciar artista', description: authorName, icon: 'flag', color: '#f43f5e', danger: true, hidden: authorName === 'MuzicMania', onSelect: () => setReportModal({ targetType: 'artist', target: authorName, label: authorName, targetRef: `artist:${track.id}` }) },
+      { id: 'report-publisher', label: 'Denunciar publicador', description: uploaderName, icon: 'flag', color: '#f43f5e', danger: true, hidden: uploaderName === 'MuzicMania', onSelect: () => setReportModal({ targetType: 'publisher', target: uploaderName, label: uploaderName, targetRef: `publisher:${track.id}` }) },
+    ];
+  }, [communityLevels, followMenuProfile, resendArtistCertificate, revokeArtistCertificate, shareProfileForTrack, toggleBlockMenuProfile, user?.id]);
 
   const toggleLike = async (e: React.MouseEvent, trackId: string) => {
     e.stopPropagation();
@@ -2227,12 +2570,18 @@ function PlayPageContent() {
   const [loadingLabel, setLoadingLabel] = useState('Preparando recursos…');
   const startAttemptRef = useRef(0);
 
-  const handleStartGame = (trackOverride?: Track | null, levelOverride?: LoadedLevel | null, options?: { playtest?: boolean }): boolean => {
+  const handleStartGame = (trackOverride?: Track | null, levelOverride?: LoadedLevel | null, options?: { playtest?: boolean; complexityOverride?: ChartComplexity; speedMultiplier?: number; preserveAlbumRun?: boolean }): boolean => {
     const track = trackOverride || selectedTrack;
     if (!track) return false;
     if (phase === 'solo' || phase === 'local') returnPhaseRef.current = phase;
+    if (!options?.preserveAlbumRun) {
+      albumRunRef.current = null;
+      setAlbumRun(null);
+      albumRunCompletionRef.current = null;
+    }
+    const effectiveComplexity = options?.complexityOverride ?? selectedComplexity;
     if (!levelOverride && track.id.startsWith('community_')) {
-      void startCommunityLevelById(track.id.slice('community_'.length));
+      void startCommunityLevelById(track.id.slice('community_'.length), options);
       return true;
     }
     // Cualquier partida (solo, online, evento, editor) entra SIEMPRE en modo
@@ -2259,14 +2608,26 @@ function PlayPageContent() {
     activeEventKeyRef.current = seasonalTrack.seasonalEvent ? (seasonalTrack.eventKey ?? null) : null;
     setSelectedTrack(track);
     setLoadError(null);
-    const baseLevel = getLevel(track.id, selectedComplexity);
-    const level = levelOverride ?? (baseLevel ? officialOverridesRef.current[track.id] : null) ?? baseLevel;
-    if (!level) {
+    if (options?.complexityOverride) setSelectedComplexity(options.complexityOverride);
+    const baseLevel = getLevel(track.id, effectiveComplexity);
+    const rawLevel = levelOverride ?? (baseLevel ? officialOverridesRef.current[track.id] : null) ?? baseLevel;
+    if (!rawLevel) {
       setLoadError('No se pudo cargar el nivel. Es posible que los archivos de datos estén corruptos o faltantes.');
       setPhase('game');
       setIsLoading(false);
       return false;
     }
+    const speedMultiplier = Math.max(1, Number(options?.speedMultiplier) || 1);
+    const level: LoadedLevel = speedMultiplier > 1
+      ? {
+          ...rawLevel,
+          config: {
+            ...rawLevel.config,
+            complexitySpeed: clampChartSpeed((rawLevel.config.complexitySpeed ?? COMPLEXITY_SPEEDS[effectiveComplexity] ?? 1) * speedMultiplier, COMPLEXITY_SPEEDS[effectiveComplexity] ?? 1),
+            trackSpeed: Math.min(2, clampTrackSpeed((rawLevel.config.trackSpeed ?? 1) * speedMultiplier, 1)),
+          },
+        }
+      : rawLevel;
     if (options?.playtest) playtestRestartRef.current = { track, level };
     setCurrentLevel(null as any);
     setRetryKey(k => k + 1);
@@ -2404,28 +2765,31 @@ function PlayPageContent() {
     // anterior; así el cierre de página y el reporte de fin conservan la sala.
     multiplayerRoomRef.current = payload.roomId;
     setMultiplayerChatRoom(payload.roomId);
+    onlineResultRoomRef.current = null;
+    setRankedResult(null);
     return true;
   };
 
-  const handleStartCustomLevel = (level: CustomLevelDetail, options?: { playtest?: boolean }): boolean => {
+  const handleStartCustomLevel = (level: CustomLevelDetail, options?: { playtest?: boolean; complexityOverride?: ChartComplexity; speedMultiplier?: number; preserveAlbumRun?: boolean }): boolean => {
     const baseTrack = TRACKS_DATA.find((item) => item.id === level.track_id);
+    const chosenComplexity = options?.complexityOverride ?? selectedComplexity;
     const audioUrl = String(level.audio_url ?? '').trim();
     const customBackgroundUrl = typeof level.chart?.meta?.backgroundUrl === 'string' ? level.chart.meta.backgroundUrl.trim() : '';
     const customBannerUrl = customBackgroundUrl || level.cover_url || '';
     // Variante según la complejidad seleccionada por el jugador (easy/normal/hard).
-    const chosenVariant = level.chart?.variants?.[selectedComplexity];
+    const chosenVariant = level.chart?.variants?.[chosenComplexity];
     const chosenNotes = chosenVariant?.notes ?? level.chart?.notes ?? [];
     const chosenEvents = chosenVariant?.events ?? level.chart?.events ?? [];
     const chosenElements = chosenVariant?.elements ?? level.chart?.elements ?? [];
     const chosenOffset = Number(chosenVariant?.offset ?? level.chart_offset ?? level.chart?.offset ?? 0) || 0;
     const ratingStars = Math.max(0, Math.min(20, Math.round(Number(level.chart?.meta?.difficultyRating) || (level.difficulty === 'Unclassified' ? 0 : 5))));
-    const complexitySpeed = clampChartSpeed(chosenVariant?.speed ?? (level.chart?.meta as { speed?: number } | undefined)?.speed, COMPLEXITY_SPEEDS[selectedComplexity] ?? 1);
+    const complexitySpeed = clampChartSpeed(chosenVariant?.speed ?? (level.chart?.meta as { speed?: number } | undefined)?.speed, COMPLEXITY_SPEEDS[chosenComplexity] ?? 1);
     const trackSpeed = clampTrackSpeed(chosenVariant?.trackSpeed ?? (level.chart?.meta as { trackSpeed?: number } | undefined)?.trackSpeed, 1);
     if (!baseTrack && !audioUrl) {
       toast('La canción de este nivel ya no está disponible.', 'error');
       return false;
     }
-    const base = baseTrack ? getLevel(baseTrack.id, selectedComplexity) : null;
+    const base = baseTrack ? getLevel(baseTrack.id, chosenComplexity) : null;
     const durationSec = Number(level.duration_sec) > 0
       ? Number(level.duration_sec)
       : (baseTrack?.duration_sec ?? base?.config.durationSec ?? 180);
@@ -2563,15 +2927,15 @@ function PlayPageContent() {
       },
     };
     const playtest = Boolean(options?.playtest || level.status !== 'published' || String(level.id).startsWith('draft_'));
-    return handleStartGame(communityTrack, custom, { playtest });
+    return handleStartGame(communityTrack, custom, { playtest, complexityOverride: chosenComplexity, speedMultiplier: options?.speedMultiplier, preserveAlbumRun: options?.preserveAlbumRun });
   };
 
-  async function startCommunityLevelById(levelId: string) {
+  async function startCommunityLevelById(levelId: string, options?: { playtest?: boolean; complexityOverride?: ChartComplexity; speedMultiplier?: number; preserveAlbumRun?: boolean }) {
     try {
       const response = await fetch(`/api/levels/${encodeURIComponent(levelId)}`, { cache: 'no-store' });
       if (!response.ok) throw new Error('level_not_found');
       const data = (await response.json()) as { level?: CustomLevelDetail };
-      if (data.level) handleStartCustomLevel(data.level);
+      if (data.level) handleStartCustomLevel(data.level, options);
       else throw new Error('level_not_found');
     } catch {
       toast('No se pudo cargar el nivel comunitario.', 'error');
@@ -2604,6 +2968,22 @@ function PlayPageContent() {
   };
 
   const startTrackFromSelector = (track: Track) => {
+    const selectorTrack = selectorTracks.find((item) => item.id === track.id);
+    const selectorAlbum = selectorAlbums.find((album) => album.tracks.some((item) => item.id === track.id));
+    if (selectorAlbum) {
+      const albumUnlock = albumUnlockCheck(selectorAlbum);
+      if (!albumUnlock.unlocked) {
+        toast(`Álbum bloqueado. Completa primero: ${albumUnlock.reasons.join(' · ')}`, 'error');
+        return false;
+      }
+    }
+    if (selectorTrack) {
+      const trackUnlock = trackUnlockCheck(selectorTrack);
+      if (!trackUnlock.unlocked) {
+        toast(`Track bloqueado. Completa primero: ${trackUnlock.reasons.join(' · ')}`, 'error');
+        return false;
+      }
+    }
     returnPhaseRef.current = phase === 'local' ? 'local' : 'solo';
     if (phase === 'local' && localPlayMode === 'versus') {
       const duel: LocalDuelState = { track, turn: 1, p1: null, p2: null, finished: false };
@@ -2615,6 +2995,68 @@ function PlayPageContent() {
     }
     return handleStartGame(track);
   };
+
+  const startAlbumRunAt = useCallback((run: AlbumRunState, position: number): boolean => {
+    const item = run.queue[position];
+    if (!item) return false;
+    const nextRun: AlbumRunState = { ...run, position };
+    albumRunRef.current = nextRun;
+    setAlbumRun(nextRun);
+    setSelectedTrack(item.track);
+    if (item.track.id.startsWith('community_')) {
+      void startCommunityLevelById(item.track.id.slice('community_'.length), {
+        complexityOverride: item.complexity,
+        speedMultiplier: item.multiplier,
+        preserveAlbumRun: true,
+      });
+      return true;
+    }
+    return handleStartGame(item.track, null, {
+      complexityOverride: item.complexity,
+      speedMultiplier: item.multiplier,
+      preserveAlbumRun: true,
+    });
+  }, [handleStartGame]);
+
+  const startAlbumRun = useCallback((album: AlbumEntry, config: AlbumGauntletConfig): boolean => {
+    const unlock = albumUnlockCheck(album);
+    if (!unlock.unlocked) {
+      toast(`Álbum bloqueado. Completa primero: ${unlock.reasons.join(' · ')}`, 'error');
+      return false;
+    }
+    const allowedTrackIds = album.tracks.filter((track) => trackUnlockCheck(track).unlocked).map((track) => track.id);
+    const queue = buildAlbumQueue(album, config, { lap: 0, allowedTrackIds });
+    if (queue.length === 0) {
+      toast('No hay tracks desbloqueados en este álbum.', 'error');
+      return false;
+    }
+    const sane = albumSanityStatus(album, config).sane;
+    const run: AlbumRunState = {
+      album,
+      config,
+      queue,
+      position: 0,
+      results: [],
+      sane,
+      startedAt: Date.now(),
+    };
+    albumRunCompletionRef.current = null;
+    return startAlbumRunAt(run, 0);
+  }, [albumUnlockCheck, startAlbumRunAt, toast, trackUnlockCheck]);
+
+  const nextAlbumRunTrack = useCallback(() => {
+    const run = albumRunRef.current;
+    if (!run) return;
+    const nextPosition = run.results.length;
+    if (nextPosition >= run.queue.length) return;
+    startAlbumRunAt(run, nextPosition);
+  }, [startAlbumRunAt]);
+
+  const retryAlbumRunTrack = useCallback(() => {
+    const run = albumRunRef.current;
+    if (!run) return;
+    startAlbumRunAt(run, Math.min(run.position, run.queue.length - 1));
+  }, [startAlbumRunAt]);
 
   const startLocalDuelNextTurn = () => {
     const duel = localDuelRef.current;
@@ -2873,8 +3315,19 @@ function PlayPageContent() {
             body: JSON.stringify({ action: 'finish', score: activeGameState.score }),
           });
           if (response.ok) {
-            const data = (await response.json().catch(() => null)) as { room?: { status: string; players: { user_id: string; score: number; finished: boolean; profile?: { username: string | null; display_name: string | null } | null }[] } } | null;
+            const data = (await response.json().catch(() => null)) as {
+              room?: { status: string; ranked?: boolean; mode?: string; players: { user_id: string; team?: number; score: number; finished: boolean; profile?: { username: string | null; display_name: string | null } | null }[] };
+              ranked?: Record<string, unknown>;
+              casual?: { tie?: boolean; winners?: string[]; byUser?: Record<string, { beatz: number }> };
+            } | null;
             if (data?.room) setMultiplayerStandings(data.room);
+            if (data?.ranked) {
+              onlineResultRoomRef.current = multiplayerRoomId;
+              setRankedResult({ ...(data.ranked as Omit<RankedUiResult, 'kind' | 'roomId'>), kind: 'ranked', roomId: multiplayerRoomId });
+            } else if (data?.casual) {
+              onlineResultRoomRef.current = multiplayerRoomId;
+              setRankedResult({ kind: 'casual', roomId: multiplayerRoomId, tie: data.casual.tie, casualWinners: data.casual.winners });
+            }
           }
         } catch {
           /* la partida no debe romperse si falla el reporte online */
@@ -2883,6 +3336,38 @@ function PlayPageContent() {
     }
     const isFail = activeGameState.life <= 0;
     const isPlaytest = Boolean(selectedTrack && playtestTrackIdRef.current === selectedTrack.id);
+    const activeAlbumRun = albumRunRef.current;
+    const isUnsafeAlbumRun = Boolean(activeAlbumRun && !activeAlbumRun.sane);
+    if (activeAlbumRun && !isPlaytest) {
+      const item = activeAlbumRun.queue[activeAlbumRun.position];
+      if (item) {
+        const results = [
+          ...activeAlbumRun.results,
+          {
+            trackId: selectedTrack.id,
+            title: selectedTrack.name,
+            score: activeGameState.score,
+            accuracy: activeGameState.accuracy,
+            grade: getGrade(activeGameState.accuracy).rank,
+            failed: isFail,
+          },
+        ];
+        let queue = activeAlbumRun.queue;
+        if (!isFail && results.length >= queue.length && activeAlbumRun.config.repeat) {
+          const allowedTrackIds = activeAlbumRun.album.tracks
+            .filter((track) => trackUnlockCheck(track).unlocked)
+            .map((track) => track.id);
+          const extra = buildAlbumQueue(activeAlbumRun.album, activeAlbumRun.config, {
+            lap: item.lap + 1,
+            allowedTrackIds,
+          });
+          if (extra.length > 0) queue = [...queue, ...extra];
+        }
+        const nextRun: AlbumRunState = { ...activeAlbumRun, queue, results };
+        albumRunRef.current = nextRun;
+        setAlbumRun(nextRun);
+      }
+    }
     const activeDuel = localDuelRef.current;
     if (activeDuel && !isPlaytest) {
       const attempt: LocalDuelAttempt = {
@@ -2907,7 +3392,7 @@ function PlayPageContent() {
 
       // Toda partida cuenta (ganada o perdida, oficial o de nivel propio),
       // salvo el skip de debug que no representa una partida real.
-      if (user && !skipSaveRef.current && !isPlaytest) {
+      if (user && !skipSaveRef.current && !isPlaytest && !isUnsafeAlbumRun) {
         const durationSeconds = Math.max(
           0,
           Math.round(
@@ -3047,7 +3532,7 @@ function PlayPageContent() {
     };
 
     saveScore();
-    if (user && activeGameState.score > 0 && !isPlaytest) {
+    if (user && activeGameState.score > 0 && !isPlaytest && !isUnsafeAlbumRun) {
       void (async () => {
         try {
           const { data } = await supabase.auth.getSession();
@@ -3083,6 +3568,118 @@ function PlayPageContent() {
     setPhase('results');
   };
 
+  handleGameFinishedRef.current = handleGameFinished;
+
+  // Latido y seguimiento de la sala online durante la partida/resultados:
+  // detecta desconexiones (10s casual / 20s ranked), resultado ranked y recompensa casual.
+  useEffect(() => {
+    const roomId = multiplayerChatRoom;
+    if (!roomId || !user?.id || (phase !== 'game' && phase !== 'results')) return;
+    let alive = true;
+    const authed = async (): Promise<string | null> => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        return data.session?.access_token ?? null;
+      } catch { return null; }
+    };
+    const poll = async () => {
+      if (!alive) return;
+      const token = await authed();
+      if (!token || !alive) return;
+      try {
+        const response = await fetch(`/api/multiplayer/rooms/${roomId}`, { cache: 'no-store', headers: { Authorization: `Bearer ${token}` } });
+        if (!response.ok) return;
+        const data = await response.json().catch(() => null) as {
+          room?: { status: string; ranked?: boolean; mode?: string; players: { user_id: string; team?: number; score: number; finished: boolean; profile?: { username: string | null; display_name: string | null } | null }[] };
+          ranked?: any;
+          casual?: { tie?: boolean; winners?: string[] };
+        } | null;
+        if (!alive || !data?.room) return;
+        const roomRules = ((data.room as unknown as { room_rules?: Record<string, unknown> }).room_rules ?? {}) as Record<string, unknown>;
+        if (data.room.status === 'waiting' && roomRules.album_mode === true && phase === 'results') {
+          setMultiplayerStandings(null);
+          setRankedResult(null);
+          setPhase('multijugador');
+          return;
+        }
+        setMultiplayerStandings(data.room as never);
+        if (data.room.status === 'finished') {
+          if (phase === 'game') {
+            handleGameFinishedRef.current();
+          }
+          if (onlineResultRoomRef.current === roomId) return;
+          if (data.ranked) {
+            onlineResultRoomRef.current = roomId;
+            setRankedResult({ ...data.ranked, kind: 'ranked', roomId });
+            return;
+          }
+          if (data.room.ranked) {
+            const resultRes = await fetch(`/api/ranked/result?room_id=${encodeURIComponent(roomId)}`, { cache: 'no-store', headers: { Authorization: `Bearer ${token}` } });
+            if (resultRes.ok) {
+              const resultData = await resultRes.json().catch(() => null) as { ranked?: any };
+              if (resultData?.ranked) {
+                onlineResultRoomRef.current = roomId;
+                setRankedResult({ ...resultData.ranked, kind: 'ranked', roomId });
+              }
+            }
+            return;
+          }
+          onlineResultRoomRef.current = roomId;
+          if (data.casual) {
+            setRankedResult({ kind: 'casual', roomId, tie: data.casual.tie, casualWinners: data.casual.winners });
+          } else {
+            const format = formatForMode(data.room.mode);
+            const scores = new Map<number, number>();
+            const members = new Map<number, string[]>();
+            data.room.players.forEach((player, index) => {
+              const slot = (player as { slot?: number }).slot ?? index;
+              let team = Number(player.team ?? 0);
+              if (!Number.isInteger(team) || team < 0 || team >= format.teams.length) {
+                const bySlot = format.teams.findIndex((list) => list.includes(slot));
+                team = bySlot >= 0 ? bySlot : 0;
+              }
+              scores.set(team, (scores.get(team) ?? 0) + Number(player.score ?? 0));
+              members.set(team, [...(members.get(team) ?? []), player.user_id]);
+            });
+            const sorted = Array.from(scores.entries()).sort((a, b) => b[1] - a[1]);
+            const tie = sorted.length < 2 || sorted[0][1] === sorted[1][1];
+            let winners: string[] = [];
+            if (!tie) {
+              if (format.style === 'ffa') {
+                const sortedPlayers = [...data.room.players].sort((a, b) => Number(b.score) - Number(a.score));
+                winners = sortedPlayers[0] && Number(sortedPlayers[0].score) > Number(sortedPlayers[1]?.score ?? -1) ? [sortedPlayers[0].user_id] : [];
+              } else {
+                winners = members.get(sorted[0][0]) ?? [];
+              }
+            }
+            setRankedResult({ kind: 'casual', roomId, tie, casualWinners: winners });
+          }
+        }
+      } catch { /* sin red */ }
+    };
+    const heartbeat = async () => {
+      if (!alive || phase !== 'game' || multiplayerRoomRef.current !== roomId) return;
+      const token = await authed();
+      if (!token || !alive) return;
+      try {
+        await fetch(`/api/multiplayer/rooms/${roomId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ action: 'heartbeat' }),
+        });
+      } catch { /* sin red */ }
+    };
+    void poll();
+    if (phase === 'game') void heartbeat();
+    const pollTimer = window.setInterval(() => { void poll(); }, 2500);
+    const beatTimer = phase === 'game' ? window.setInterval(() => { void heartbeat(); }, 4000) : null;
+    return () => {
+      alive = false;
+      window.clearInterval(pollTimer);
+      if (beatTimer !== null) window.clearInterval(beatTimer);
+    };
+  }, [multiplayerChatRoom, user?.id, phase]);
+
   const handleDebugSkip = () => {
     if (phase !== 'game' || !debugMode.features.cheats) return;
     skipSaveRef.current = true;
@@ -3114,6 +3711,18 @@ function PlayPageContent() {
   };
 
   const selectedIsCommunity = Boolean(selectedTrack && selectedTrack.id.startsWith('community_'));
+  const selectedTrackAlbumEntry = selectedTrack
+    ? selectorAlbums.find((album) => album.tracks.some((item) => item.id === selectedTrack.id))
+      ?? selectorAlbums.find((album) => album.name === selectedTrack.album)
+    : null;
+  const selectedTrackUnlock = (() => {
+    const albumLock = selectedTrackAlbumEntry ? albumUnlockCheck(selectedTrackAlbumEntry) : null;
+    const sourceTrack = selectedTrack ? selectorTracks.find((item) => item.id === selectedTrack.id) : undefined;
+    const trackLock = sourceTrack ? trackUnlockCheck(sourceTrack) : null;
+    if (albumLock && !albumLock.unlocked) return albumLock;
+    if (trackLock && !trackLock.unlocked) return trackLock;
+    return { unlocked: true, missingAlbums: [], missingTracks: [], missingInstructions: [], reasons: [] };
+  })();
   const displayAuthor = selectedTrack
     ? (selectedIsCommunity
         ? (currentLevel?.config.artist
@@ -3200,7 +3809,9 @@ function PlayPageContent() {
     const matchesDifficulty = selectedDifficulties.length === 0 || selectedDifficulties.includes(track.difficulty);
     const matchesAlbum = selectedAlbums.length === 0 || selectedAlbums.includes(track.album);
     const authorHaystack = normalizeFilterText(`${track.artist} ${(track as { uploadedBy?: string }).uploadedBy ?? ''} ${(track as { publisher?: { username?: string | null; display_name?: string | null } }).publisher?.username ?? ''} ${(track as { publisher?: { username?: string | null; display_name?: string | null } }).publisher?.display_name ?? ''}`);
-    const matchesUser = !authorQuery || authorHaystack.includes(authorQuery);
+    const trackIsOfficial = (track as { official?: boolean }).official ?? !track.id.startsWith('community_');
+    const publisherVerified = trackIsOfficial || Boolean((track as { publisherVerified?: boolean }).publisherVerified);
+    const matchesUser = !authorQuery || (publisherVerified && authorHaystack.includes(authorQuery));
 
     let matchesCategory = true;
     if (filterCategory === 'favorites') matchesCategory = favorites.includes(track.id);
@@ -3210,14 +3821,22 @@ function PlayPageContent() {
       ? (playlists.find(p => p.name === selectedPlaylist)?.tracks.includes(track.id) ?? false)
       : true;
 
-    const trackIsOfficial = (track as { official?: boolean }).official ?? !track.id.startsWith('community_');
     const matchesOrigin = originFilter === 'all' || (originFilter === 'official' ? trackIsOfficial : !trackIsOfficial);
     const trackSpeed = speedForTrack(track, selectedComplexity);
+    const customSpeed = Math.max(0.5, Math.min(4, Number(customSpeedFilter) || 1.2));
     const matchesSpeed = speedFilter === 'all'
       || (speedFilter === 'slow' && trackSpeed < 0.92)
       || (speedFilter === 'normal' && trackSpeed >= 0.92 && trackSpeed <= 1.08)
-      || (speedFilter === 'fast' && trackSpeed > 1.08);
-    return matchesSearch && matchesDifficulty && matchesAlbum && matchesCategory && matchesUser && matchesOrigin && matchesSpeed;
+      || (speedFilter === 'fast' && trackSpeed > 1.08)
+      || (speedFilter === 'custom' && Math.abs(trackSpeed - customSpeed) < 0.06);
+    let matchesUnlock = true;
+    if (unlockFilter !== 'all') {
+      const selectable = selectorTracks.find((item) => item.id === track.id);
+      const ownerAlbum = selectorAlbums.find((album) => album.tracks.some((item) => item.id === track.id));
+      const unlocked = (!selectable || trackUnlockCheck(selectable).unlocked) && (!ownerAlbum || albumUnlockCheck(ownerAlbum).unlocked);
+      matchesUnlock = unlockFilter === 'unlocked' ? unlocked : !unlocked;
+    }
+    return matchesSearch && matchesDifficulty && matchesAlbum && matchesCategory && matchesUser && matchesOrigin && matchesSpeed && matchesUnlock;
   }).sort((a, b) => {
     const factor = sortOrder === 'asc' ? 1 : -1;
     const metric = (track: Track) => {
@@ -3241,9 +3860,91 @@ function PlayPageContent() {
 
   const albumNames = Object.keys(groupedTracks).sort((a, b) => a.localeCompare(b));
 
-  const totalPages = Math.ceil(filteredTracks.length / ITEMS_PER_PAGE);
+  const filteredAlbums = useMemo(() => {
+    const needle = normalizeFilterText(searchQuery);
+    const userNeedle = normalizeFilterText(searchUser).replace(/^@+/, '');
+    const customSpeed = Math.max(0.5, Math.min(4, Number(customSpeedFilter) || 1.2));
+    const list = selectorAlbums.filter((album) => {
+      const stats = albumStats(album);
+      const key = albumEntryKey(album);
+      const searchHaystack = normalizeFilterText([
+        album.name,
+        album.description,
+        album.ownerName || '',
+        album.group === 'official' ? 'oficial muzicmania' : 'comunidad',
+        ...album.tracks.map((track) => `${track.name} ${track.artist} ${(track as { uploadedBy?: string }).uploadedBy ?? ''}`),
+      ].join(' '));
+      const matchesSearch = !needle || searchHaystack.includes(needle);
+      const matchesDifficulty = selectedDifficulties.length === 0
+        || selectedDifficulties.includes(stats.avgDifficulty)
+        || album.tracks.some((track) => selectedDifficulties.includes(track.difficulty));
+      const matchesModalSelection = selectedAlbumKeys.length === 0 || selectedAlbumKeys.includes(key);
+      const matchesNameSelection = selectedAlbums.length === 0 || selectedAlbums.includes(album.name);
+      const authorHaystack = normalizeFilterText(`${album.ownerName || ''} ${album.tracks.map((track) => `${track.artist} ${(track as { uploadedBy?: string }).uploadedBy ?? ''}`).join(' ')}`);
+      const albumPublisherVerified = album.group === 'official' || album.tracks.some((track) => Boolean((track as { publisherVerified?: boolean }).publisherVerified));
+      const matchesUser = !userNeedle || (albumPublisherVerified && authorHaystack.includes(userNeedle));
+      let matchesCategory = true;
+      if (filterCategory === 'favorites') matchesCategory = favoriteAlbums.includes(key) || album.tracks.some((track) => favorites.includes(track.id));
+      else if (filterCategory === 'recent') matchesCategory = album.tracks.some((track) => recentTracks.includes(track.id));
+      else if (filterCategory === 'recommended') matchesCategory = stats.avgStars > 10;
+      else if (filterCategory === 'playlist') matchesCategory = selectedPlaylist
+        ? album.tracks.some((track) => playlists.find((pl) => pl.name === selectedPlaylist)?.tracks.includes(track.id))
+        : true;
+      const matchesOrigin = originFilter === 'all' || (originFilter === 'official' ? album.group === 'official' : album.group === 'community');
+      const trackSpeeds = album.tracks.map((track) => speedForTrack(track, selectedComplexity));
+      const avgSpeed = stats.avgSpeed;
+      const matchesSpeed = speedFilter === 'all'
+        || (speedFilter === 'slow' && (avgSpeed < 0.92 || trackSpeeds.some((speed) => speed < 0.92)))
+        || (speedFilter === 'normal' && (avgSpeed >= 0.92 && avgSpeed <= 1.08))
+        || (speedFilter === 'fast' && (avgSpeed > 1.08 || trackSpeeds.some((speed) => speed > 1.08)))
+        || (speedFilter === 'custom' && trackSpeeds.some((speed) => Math.abs(speed - customSpeed) < 0.06));
+      const unlock = albumUnlockCheck(album);
+      const unlocked = unlock.unlocked && album.tracks.every((track) => trackUnlockCheck(track).unlocked);
+      const matchesUnlock = unlockFilter === 'all' || (unlockFilter === 'unlocked' ? unlocked : !unlocked);
+      return matchesSearch && matchesDifficulty && matchesModalSelection && matchesNameSelection && matchesCategory && matchesUser && matchesOrigin && matchesSpeed && matchesUnlock;
+    }).sort((a, b) => {
+      const factor = sortOrder === 'asc' ? 1 : -1;
+      const statsA = albumStats(a);
+      const statsB = albumStats(b);
+      const keyA = albumEntryKey(a);
+      const keyB = albumEntryKey(b);
+      if (filterCategory === 'speed') return (statsA.avgSpeed - statsB.avgSpeed) * factor;
+      if (filterCategory === 'top_likes') {
+        return ((statsA.totalLikes + (albumLikesCounts[keyA] ?? 0)) - (statsB.totalLikes + (albumLikesCounts[keyB] ?? 0))) * factor;
+      }
+      if (filterCategory === 'most_played' || filterCategory.startsWith('popular_')) {
+        const metricA = statsA.totalPlays + statsA.totalLikes * 2;
+        const metricB = statsB.totalPlays + statsB.totalLikes * 2;
+        return (metricA - metricB) * factor;
+      }
+      const diff = statsA.avgStars - statsB.avgStars;
+      if (diff !== 0) return diff * factor;
+      return a.name.localeCompare(b.name, 'es') * factor;
+    });
+    return list;
+  }, [selectorAlbums, searchQuery, searchUser, selectedDifficulties, selectedAlbumKeys, selectedAlbums, filterCategory, originFilter, unlockFilter, speedFilter, customSpeedFilter, selectedComplexity, sortOrder, favoriteAlbums, favorites, recentTracks, playlists, selectedPlaylist, albumLikesCounts, albumUnlockCheck, trackUnlockCheck]);
+
+  const totalPages = selectorMode === 'albums'
+    ? Math.max(1, Math.ceil(filteredAlbums.length / ITEMS_PER_PAGE))
+    : Math.max(1, Math.ceil(filteredTracks.length / ITEMS_PER_PAGE));
   const paginatedTracks = filteredTracks.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
+  const paginatedAlbums = filteredAlbums.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
   const miniPlayerTrack = selectedTrack ?? paginatedTracks[0] ?? selectorTracks[0] ?? null;
+  const selectedAlbumEntry = useMemo(
+    () => (selectedAlbumId ? selectorAlbums.find((album) => albumEntryKey(album) === selectedAlbumId) ?? null : null),
+    [selectedAlbumId, selectorAlbums],
+  );
+
+  useEffect(() => {
+    if (!albumParam || isBooting || !storeHydrated) return;
+    const wanted = String(albumParam).trim().toLowerCase();
+    const found = selectorAlbums.find((album) => albumEntryKey(album).toLowerCase() === wanted || album.name.trim().toLowerCase() === wanted);
+    if (!found) return;
+    setPhase('solo');
+    setSelectorMode('albums');
+    setSelectedAlbumId(albumEntryKey(found));
+    setSelectedTrack(null);
+  }, [albumParam, selectorAlbums, isBooting, storeHydrated]);
 
   useEffect(() => {
     if (phoneMode) return;
@@ -3408,6 +4109,10 @@ function PlayPageContent() {
   const renderTrackCard = (track: Track) => {
     const isSelected = selectedTrack?.id === track.id;
     const isNew = new Date(track.release_date) > new Date('2026-03-01');
+    const trackAlbum = selectorAlbums.find((album) => album.tracks.some((item) => item.id === track.id));
+    const trackAlbumTrack = selectorTracks.find((item) => item.id === track.id);
+    const unlock = trackAlbumTrack ? trackUnlockCheck(trackAlbumTrack) : { unlocked: true, missingAlbums: [], missingTracks: [], missingInstructions: [], reasons: [] };
+    const trackAccent = accentColors[track.id] || track.hexColor || '#22d3ee';
 
     const diffColor = track.difficulty === 'Expert' ? '#F59E0B' :
       track.difficulty === 'Convert' ? '#F472B6' :
@@ -3451,9 +4156,26 @@ function PlayPageContent() {
               {track.name}
             </h3>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
-              <div className="w-2.5 h-2.5">{track.album === 'Álbum no declarado' ? I.sad : I.album}</div>
+              {!unlock.unlocked && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/35 bg-rose-500/10 px-1.5 py-0.5 text-[6px] font-black uppercase tracking-widest text-rose-200" title={`Bloqueado: ${unlock.reasons.join(' · ')}`}>
+                  <Icon name="lock" size={8} /> Bloqueado
+                </span>
+              )}
               <button
-                onClick={(e) => { e.stopPropagation(); setSelectedAlbums([track.album]); }}
+                type="button"
+                onClick={(e) => { e.stopPropagation(); openAlbumInfoByTrack(track); }}
+                title="Ver información del álbum"
+                aria-label={`Ver información del álbum ${track.album}`}
+                className="relative block h-5 w-5 shrink-0 overflow-hidden rounded-md border border-white/10 bg-white/5 transition hover:scale-110 hover:border-neon-cyan/55"
+              >
+                {trackAlbum?.cover ? (
+                  <img src={trackAlbum.cover} alt="" className="h-full w-full object-cover" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+                ) : (
+                  <span className="grid h-full w-full place-items-center text-white/50">{track.album === 'Álbum no declarado' ? I.sad : I.album}</span>
+                )}
+              </button>
+              <button
+                onClick={(e) => { e.stopPropagation(); openAlbumInfoByTrack(track); }}
                 className="text-[8px] text-gray-600 font-bold uppercase tracking-wider hover:text-neon-cyan transition-colors"
               >{track.album}</button>
               <span className="text-gray-700 text-[6px]">•</span>
@@ -3508,16 +4230,19 @@ function PlayPageContent() {
           </div>
 
           <div className="flex items-center gap-3 shrink-0 ml-2 border-l border-white/10 pl-3">
+            <ThreeDotMenu actions={trackMenuActions(track)} title={`Opciones de ${track.name}`} size="sm" className="opacity-70 group-hover:opacity-100" />
             <button
               onClick={(e) => { e.stopPropagation(); startTrackFromSelector(track); }}
-              className={`w-10 h-10 flex items-center justify-center rounded-full border-2 transition-all hover:scale-110 active:scale-90 ${
+              style={{ ['--track-accent' as string]: trackAccent }}
+              className={`relative w-10 h-10 flex items-center justify-center rounded-full border-2 transition-all hover:scale-110 active:scale-90 ${
                 isSelected
-                  ? 'border-neon-cyan text-neon-cyan bg-neon-cyan/10 shadow-[0_0_15px_rgba(0,212,255,0.3)]'
-                  : 'border-white/20 text-gray-400 hover:border-white/50 hover:text-white hover:bg-white/5'
-              }`}
-              title="Jugar"
+                  ? 'bg-white/[0.04] shadow-[0_0_18px_-4px_var(--track-accent)] hover:bg-white/[0.08]'
+                  : 'border-white/20 text-gray-400 hover:border-[var(--track-accent)] hover:text-[var(--track-accent)] hover:bg-white/5 hover:shadow-[0_0_20px_-5px_var(--track-accent)]'
+              } ${!unlock.unlocked ? 'opacity-45' : ''}`}
+              title={unlock.unlocked ? 'Jugar' : `Bloqueado: ${unlock.reasons.join(' · ')}`}
             >
-              <div className="w-5 h-5">{I.play}</div>
+              {!unlock.unlocked && <span className="absolute -right-0.5 -top-0.5 grid h-4 w-4 place-items-center rounded-full border border-rose-300/40 bg-black text-rose-300"><Icon name="lock" size={8} /></span>}
+              <div className="w-5 h-5" style={isSelected ? { color: trackAccent } : undefined}>{I.play}</div>
             </button>
 
             <button 
@@ -3730,6 +4455,10 @@ function PlayPageContent() {
                 <LevelStudio
                   userId={user?.id ?? null}
                   initialTab={studioParam === 'official' ? 'official' : 'mine'}
+                  initialTrack={editorSeedTrack}
+                  initialTrackNonce={editorSeedNonce}
+                  initialLevelId={editorSeedLevelId}
+                  initialLevelNonce={editorSeedLevelNonce}
                   onPlay={handleStartCustomLevel}
                   onBack={() => setPhase('hub')}
                   onEditorPreviewChange={setEditorPreviewActive}
@@ -4720,8 +5449,9 @@ function PlayPageContent() {
             <motion.div key="multijugador" initial="hidden" animate="visible" exit="exit" variants={sectionVariants} className="w-full h-full flex flex-col items-center justify-center relative overflow-y-auto px-4 py-3">
               <MultiplayerLobby
                 userId={user?.id ?? null}
+                initialRoomId={multiplayerChatRoom}
                 onPlay={handleMultiplayerPlay}
-                onBack={() => setPhase('hub')}
+                onBack={() => { setMultiplayerChatRoom(null); setPhase('hub'); }}
                 onStageLoader={withStageLoader}
               />
             </motion.div>
@@ -4943,11 +5673,30 @@ function PlayPageContent() {
                     </div>
                     <input 
                       type="text" 
-                      placeholder={t.pages.play.phSearch} 
+                      placeholder={selectorMode === 'albums' ? 'Buscar álbum, owner o track…' : t.pages.play.phSearch}
                       value={searchQuery}
                       onChange={e => setSearchQuery(e.target.value)}
                       className="w-full bg-black/40 border border-white/10 rounded-xl py-2 pl-9 pr-4 text-[10px] font-bold text-white placeholder-gray-700 focus:outline-none focus:border-neon-cyan/50 transition-all"
                     />
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-0.5 rounded-xl border border-white/10 bg-black/40 p-0.5" role="group" aria-label="Modo del selector">
+                    <button
+                      type="button"
+                      onClick={() => { setSelectorMode('tracks'); setCurrentPage(1); }}
+                      aria-pressed={selectorMode === 'tracks'}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${selectorMode === 'tracks' ? 'bg-cyan-400/20 text-cyan-200' : 'text-gray-500 hover:text-white'}`}
+                    >
+                      <Icon name="music" size={11} /> Tracks
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setSelectorMode('albums'); setCurrentPage(1); setSelectedTrack(null); }}
+                      aria-pressed={selectorMode === 'albums'}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${selectorMode === 'albums' ? 'bg-fuchsia-400/20 text-fuchsia-200' : 'text-gray-500 hover:text-white'}`}
+                    >
+                      <Icon name="stack" size={11} /> Álbumes
+                    </button>
                   </div>
 
                   <div className="relative w-[160px] shrink-0 group">
@@ -4956,7 +5705,7 @@ function PlayPageContent() {
                     </div>
                     <input
                       type="text"
-                      placeholder="Autor o publicador…"
+                      placeholder={selectorMode === 'albums' ? 'Owner o artista…' : 'Autor o publicador…'}
                       aria-label="Filtrar por autor o publicador"
                       value={searchUser}
                       onChange={e => setSearchUser(e.target.value)}
@@ -5008,7 +5757,7 @@ function PlayPageContent() {
                                   { id: 'recent', label: 'RECIENTES', icon: I.history },
                                   { id: 'speed', label: 'VELOCIDAD', icon: I.zap },
                                   { id: 'favorites', label: 'MIS FAVORITOS', icon: I.star },
-                                  ...(playlists.length > 0 ? [{ id: 'playlist', label: 'PLAYLISTS', icon: I.album }] : []),
+                                  { id: 'playlist', label: 'PLAYLISTS', icon: I.album },
                                 ].map(cat => (
                                   <button
                                     key={cat.id}
@@ -5027,18 +5776,73 @@ function PlayPageContent() {
                                 <div className="px-4 py-1 text-[7px] text-gray-700 font-black uppercase tracking-widest">Filtrar por velocidad</div>
                                 <div className="grid grid-cols-2 gap-1 px-3 pb-2">
                                   {([
-                                    ['all', 'Todas'],
-                                    ['slow', 'Lenta'],
-                                    ['normal', 'Normal'],
-                                    ['fast', 'Rápida'],
-                                  ] as const).map(([value, label]) => (
+                                    ['all', 'Todas', 'stack'],
+                                    ['slow', 'Lenta', 'timer'],
+                                    ['normal', 'Normal', 'target'],
+                                    ['fast', 'Rápida', 'flame'],
+                                    ['custom', 'Personalizada', 'settings'],
+                                  ] as const).map(([value, label, icon]) => (
                                     <button
                                       key={value}
                                       type="button"
-                                      onClick={() => { setSpeedFilter(value); setIsFiltersOpen(false); }}
-                                      className={`rounded-lg border px-2 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${speedFilter === value ? 'border-neon-cyan/50 bg-neon-cyan/10 text-neon-cyan' : 'border-white/10 bg-white/[0.03] text-gray-400 hover:text-white'}`}
+                                      onClick={() => { setSpeedFilter(value); if (value !== 'custom') setIsFiltersOpen(false); }}
+                                      className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[8px] font-black uppercase tracking-widest transition ${speedFilter === value ? 'border-neon-cyan/50 bg-neon-cyan/10 text-neon-cyan' : 'border-white/10 bg-white/[0.03] text-gray-400 hover:text-white'}`}
                                     >
-                                      {label}
+                                      <Icon name={icon} size={10} /> {label}
+                                    </button>
+                                  ))}
+                                </div>
+                                <div className={`mx-3 mb-2 rounded-xl border p-2 ${speedFilter === 'custom' ? 'border-cyan-300/40 bg-cyan-400/[0.06]' : 'border-white/10 bg-white/[0.02]'}`}>
+                                  <label className="flex items-center justify-between gap-2 text-[7px] font-black uppercase tracking-widest text-white/50">
+                                    <span className="inline-flex items-center gap-1"><Icon name="timer" size={10} /> Velocidad exacta</span>
+                                    <span className="rounded-md border border-cyan-300/30 bg-black/40 px-1.5 py-0.5 text-[9px] text-cyan-200">×{(Number(customSpeedFilter) || 1.2).toFixed(1)}</span>
+                                  </label>
+                                  <div className="mt-1.5 flex items-center gap-1.5">
+                                    {['1.0', '1.2', '1.4', '1.6'].map((preset) => (
+                                      <button
+                                        key={preset}
+                                        type="button"
+                                        onClick={() => { setSpeedFilter('custom'); setCustomSpeedFilter(preset); }}
+                                        className={`flex-1 rounded-md border px-1 py-1 text-[7px] font-black tabular-nums transition ${speedFilter === 'custom' && Number(customSpeedFilter) === Number(preset) ? 'border-cyan-300/55 bg-cyan-400/15 text-cyan-100' : 'border-white/10 text-white/45 hover:text-white'}`}
+                                      >
+                                        ×{Number(preset).toFixed(1)}
+                                      </button>
+                                    ))}
+                                  </div>
+                                  <input
+                                    type="range"
+                                    min={0.6}
+                                    max={2.4}
+                                    step={0.05}
+                                    value={Number(customSpeedFilter) || 1.2}
+                                    onChange={(event) => { setSpeedFilter('custom'); setCustomSpeedFilter(Number(event.target.value).toFixed(2)); }}
+                                    className="mt-2 w-full accent-cyan-400"
+                                    aria-label="Velocidad exacta personalizada"
+                                  />
+                                </div>
+                                <div className="h-px bg-white/5 mx-4 my-1" />
+                                <div className="px-4 py-1 text-[7px] text-gray-700 font-black uppercase tracking-widest">Estado de desbloqueo ({selectorMode === 'albums' ? 'álbumes' : 'tracks'})</div>
+                                <div className="grid grid-cols-3 gap-1 px-3 pb-2">
+                                  {([
+                                    ['all', 'Todos', 'stack'],
+                                    ['unlocked', 'Desbloqueados', 'check'],
+                                    ['locked', 'Bloqueados', 'lock'],
+                                  ] as const).map(([value, label, icon]) => (
+                                    <button
+                                      key={value}
+                                      type="button"
+                                      onClick={() => { setUnlockFilter(value); setIsFiltersOpen(false); }}
+                                      className={`inline-flex flex-col items-center justify-center gap-1 rounded-lg border px-1.5 py-2 text-[7px] font-black uppercase tracking-widest transition ${
+                                        unlockFilter === value
+                                          ? value === 'locked'
+                                            ? 'border-rose-400/50 bg-rose-500/10 text-rose-200'
+                                            : value === 'unlocked'
+                                              ? 'border-emerald-400/50 bg-emerald-400/10 text-emerald-200'
+                                              : 'border-cyan-300/50 bg-cyan-400/10 text-cyan-100'
+                                          : 'border-white/10 bg-white/[0.03] text-gray-400 hover:text-white'
+                                      }`}
+                                    >
+                                      <Icon name={icon} size={11} /> {label}
                                     </button>
                                   ))}
                                 </div>
@@ -5055,7 +5859,7 @@ function PlayPageContent() {
                                   POPULARIDAD
                                   <div className="ml-auto w-3 h-3">{I.arrowRight}</div>
                                 </button>
-                                {filterCategory === 'playlist' && playlists.length > 0 && (
+                                {filterCategory === 'playlist' && (
                                   <>
                                     <div className="h-px bg-white/5 mx-4 my-1" />
                                     <div className="px-4 py-1 text-[7px] text-gray-700 font-black uppercase tracking-widest">PLAYLISTS</div>
@@ -5073,6 +5877,9 @@ function PlayPageContent() {
                                         {pl.name} ({pl.tracks.length})
                                       </button>
                                     ))}
+                                    {playlists.length === 0 && (
+                                      <p className="px-4 py-2 text-[8px] font-bold uppercase tracking-widest text-gray-600">Aún no tienes playlists.</p>
+                                    )}
                                     <button
                                       onClick={() => { setIsPlaylistModalOpen(true); setNewPlaylistName(''); setIsFiltersOpen(false); }}
                                       className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-500 hover:text-white hover:bg-white/5 transition-all"
@@ -5227,128 +6034,21 @@ function PlayPageContent() {
                     </AnimatePresence>
                   </div>
 
-                  <div ref={albumsRef} className="relative">
-                    <button 
-                      onClick={() => setIsAlbumsOpen(!isAlbumsOpen)}
-                      className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest border transition-all ${
-                        selectedAlbums.length > 0 
-                        ? 'bg-neon-cyan/10 border-neon-cyan text-neon-cyan' 
+                  <button
+                    type="button"
+                    onClick={() => setIsAlbumsOpen(true)}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest border transition-all ${
+                      (selectorMode === 'albums' ? selectedAlbumKeys.length : selectedAlbums.length) > 0
+                        ? 'bg-neon-cyan/10 border-neon-cyan text-neon-cyan'
                         : 'bg-white/5 border-transparent text-gray-600 hover:bg-white/10'
-                      }`}
-                    >
-                      <div className="w-4 h-4">{I.album}</div>
-                      ALBUMONY
-                      {selectedAlbums.length > 0 && (
-                        <span className="text-[8px] font-black ml-1">({selectedAlbums.length})</span>
-                      )}
-                    </button>
-                    <AnimatePresence>
-                      {isAlbumsOpen && (
-                        <motion.div
-                          initial={{ opacity: 0, scale: 0.95, y: -10 }}
-                          animate={{ opacity: 1, scale: 1, y: 0 }}
-                          exit={{ opacity: 0, scale: 0.95, y: -10 }}
-                          transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-                          className="absolute top-full left-0 mt-2 w-72 bg-[#0a0a0a] border border-white/10 rounded-2xl shadow-2xl py-2 z-50"
-                        >
-                          <div className="sticky top-0 z-20 border-b border-white/5 bg-[#0a0a0a] px-3 pb-2.5">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedAlbums((prev) => (prev.includes('Álbum no declarado') ? prev.filter((album) => album !== 'Álbum no declarado') : [...prev, 'Álbum no declarado']))}
-                              className={`flex w-full items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition ${
-                                selectedAlbums.includes('Álbum no declarado')
-                                  ? 'border-amber-300/50 bg-amber-400/10 text-amber-200'
-                                  : 'border-amber-300/25 bg-amber-400/[0.04] text-amber-200/70 hover:border-amber-300/40 hover:text-amber-100'
-                              }`}
-                            >
-                              <span className={`grid h-4 w-4 shrink-0 place-items-center rounded border ${selectedAlbums.includes('Álbum no declarado') ? 'border-amber-300 bg-amber-300 text-black' : 'border-amber-300/40'}`}>
-                                {selectedAlbums.includes('Álbum no declarado') && <svg viewBox="0 0 24 24" width={10} height={10} fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
-                              </span>
-                              <span className="h-7 w-7 shrink-0 grid place-items-center rounded-lg border border-amber-300/25 bg-black/30 text-amber-300">{I.sad}</span>
-                              <span className="min-w-0 flex-1">
-                                <span className="block text-[10px] font-black uppercase tracking-widest">Sin álbum</span>
-                                <span className="block text-[7px] font-black uppercase tracking-widest text-amber-300/60">Álbum no encontrado</span>
-                              </span>
-                            </button>
-                          </div>
-                          <div className="px-3 pb-2 pt-2">
-                            <input
-                              type="text"
-                              placeholder={t.pages.play.phSearchAlbum}
-                              value={albumSearch}
-                              onChange={e => setAlbumSearch(e.target.value)}
-                              className="w-full bg-black/40 border border-white/10 rounded-xl py-2 px-3 text-[10px] font-bold text-white placeholder-gray-700 focus:outline-none focus:border-neon-cyan/50 transition-all"
-                            />
-                          </div>
-                          <div className="px-3 pb-1 flex gap-1">
-                            <button
-                              onClick={() => { setSelectedAlbums([]); setIsAlbumsOpen(false); }}
-                              className={`flex-1 px-2 py-1.5 text-[8px] font-black uppercase tracking-widest rounded-lg border transition-all ${
-                                selectedAlbums.length === 0
-                                  ? 'bg-neon-cyan/20 border-neon-cyan text-neon-cyan'
-                                  : 'border-white/10 text-gray-500 hover:text-white hover:bg-white/5'
-                              }`}
-                            >
-                              TODOS
-                            </button>
-                            <button
-                              onClick={() => {
-                                const sorted = [...albumOptions].sort((a, b) => {
-                                  const aDate = Math.max(...selectorTracks.filter(t => t.album === a.name).map(t => new Date(t.release_date).getTime()), 0);
-                                  const bDate = Math.max(...selectorTracks.filter(t => t.album === b.name).map(t => new Date(t.release_date).getTime()), 0);
-                                  return bDate - aDate;
-                                });
-                                setSelectedAlbums(sorted.slice(0, 5).map((item) => item.name));
-                                setIsAlbumsOpen(false);
-                              }}
-                              className="flex-1 px-2 py-1.5 text-[8px] font-black uppercase tracking-widest rounded-lg border border-white/10 text-gray-500 hover:text-white hover:bg-white/5 transition-all"
-                            >
-                              RECIENTES
-                            </button>
-                          </div>
-                          <div className="max-h-56 overflow-y-auto custom-scrollbar">
-                            {albumOptions.filter((item) => item.name !== 'Álbum no declarado' && item.name.toLowerCase().includes(albumSearch.toLowerCase())).map((item) => {
-                              const album = item.name;
-                              const isSelected = selectedAlbums.includes(album);
-                              return (
-                                <button
-                                  key={`${item.group}:${album}`}
-                                  onClick={() => { setSelectedAlbums(prev => prev.includes(album) ? prev.filter(a => a !== album) : [...prev, album]); }}
-                                  className={`w-full flex items-center gap-2.5 px-3 py-2 text-left transition-all ${
-                                    isSelected ? 'text-neon-cyan bg-neon-cyan/5' : 'text-gray-400 hover:text-white hover:bg-white/5'
-                                  }`}
-                                >
-                                  <div className={`w-3.5 h-3.5 shrink-0 rounded border flex items-center justify-center transition-all ${
-                                    isSelected ? 'bg-neon-cyan border-neon-cyan' : 'border-gray-600'
-                                  }`}>
-                                    {isSelected && (
-                                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" className="w-2.5 h-2.5 text-black"><polyline points="20 6 9 17 4 12"/></svg>
-                                    )}
-                                  </div>
-                                  <span className="h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-white/10 bg-white/5">
-                                    {item.cover ? (
-                                      <img src={item.cover} alt="" className="h-full w-full object-cover" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
-                                    ) : (
-                                      <span className={`grid h-full w-full place-items-center ${album === 'Álbum no declarado' ? 'text-amber-300' : 'text-gray-500'}`}>{album === 'Álbum no declarado' ? I.sad : I.album}</span>
-                                    )}
-                                  </span>
-                                  <span className="min-w-0 flex-1">
-                                    <span className="block truncate text-[10px] font-black uppercase tracking-widest">{album}</span>
-                                    <span className={`block text-[7px] font-black uppercase tracking-widest ${item.group === 'official' ? 'text-neon-purple' : 'text-emerald-300/70'}`}>
-                                      {item.group === 'official' ? 'Oficial' : 'Comunidad'}
-                                    </span>
-                                  </span>
-                                </button>
-                              );
-                            })}
-                            {albumOptions.length === 0 && (
-                              <p className="px-4 py-3 text-[9px] font-bold text-gray-600">Sin álbumes disponibles.</p>
-                            )}
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
+                    }`}
+                  >
+                    <span className="w-4 h-4"><Icon name="stack" size={15} /></span>
+                    ALBUMONY
+                    {(selectorMode === 'albums' ? selectedAlbumKeys.length : selectedAlbums.length) > 0 && (
+                      <span className="text-[8px] font-black ml-1">({selectorMode === 'albums' ? selectedAlbumKeys.length : selectedAlbums.length})</span>
+                    )}
+                  </button>
 
                   <div className="w-px h-5 bg-white/10 ml-auto" />
                 </div>
@@ -5357,7 +6057,139 @@ function PlayPageContent() {
                  <div className="flex flex-col min-h-0">
                  {/* Lista de Canciones con Scroll */}
                  <motion.div layout className="flex-1 space-y-6 overflow-y-auto pr-3 pb-4 pl-3 -mx-2 custom-scrollbar">
-                   {paginatedTracks.length > 0 ? (
+                   {selectorMode === 'albums' ? (
+                     paginatedAlbums.length > 0 ? (
+                       <div className="space-y-2.5">
+                         {paginatedAlbums.map((album) => {
+                           const stats = albumStats(album);
+                           const key = albumEntryKey(album);
+                           const unlock = albumUnlockCheck(album);
+                           const isActive = selectedAlbumId === key;
+                           const liked = favoriteAlbums.includes(key);
+                           const likes = albumLikesCounts[key] ?? stats.totalLikes;
+                           const avgSpeedLabel = formatSpeedMultiplier(stats.avgSpeed);
+                           return (
+                             <div
+                               key={key}
+                               role="button"
+                               tabIndex={0}
+                               onClick={() => { setSelectedAlbumId(key); setSelectedTrack(null); }}
+                               onKeyDown={(event) => { if (event.key === 'Enter') { setSelectedAlbumId(key); setSelectedTrack(null); } }}
+                               className={`group relative flex cursor-pointer items-center gap-3 overflow-hidden rounded-[2rem] border p-3 transition-all ${
+                                 isActive ? 'border-fuchsia-300/60 bg-black shadow-[0_0_22px_-6px_rgba(232,121,249,0.55)]' : 'border-white/5 bg-black/80 hover:border-white/20 hover:bg-white/[0.06]'
+                               } ${!unlock.unlocked ? 'opacity-75' : ''}`}
+                             >
+                               <div className="pointer-events-none absolute inset-0 opacity-30" style={{ background: isActive ? 'linear-gradient(110deg, rgba(236,72,153,0.16), transparent 45%, rgba(34,211,238,0.12))' : undefined }} />
+                               <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-white/5">
+                                 {album.cover ? (
+                                   <img src={album.cover} alt={`Portada de ${album.name}`} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+                                 ) : (
+                                   <span className="grid h-full w-full place-items-center text-white/35"><Icon name="stack" size={24} /></span>
+                                 )}
+                                 <span className="absolute left-1 top-1 inline-flex items-center gap-1 rounded-md border border-white/15 bg-black/70 px-1 py-0.5 text-[6px] font-black uppercase tracking-widest text-white/70 backdrop-blur">
+                                   <Icon name={album.group === 'official' ? 'shield' : 'globe'} size={8} /> {album.group === 'official' ? 'Oficial' : 'Comunidad'}
+                                 </span>
+                               </div>
+                               <div className="relative min-w-0 flex-1">
+                                 <div className="flex flex-wrap items-center gap-1.5">
+                                   <h3 className="truncate font-header text-base font-black uppercase italic tracking-tight text-white md:text-lg">{album.name}</h3>
+                                   {album.explicitOrder && (
+                                     <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/35 bg-amber-400/10 px-1.5 py-0.5 text-[6px] font-black uppercase tracking-widest text-amber-200">
+                                       <Icon name="lock" size={8} /> Orden explícito
+                                     </span>
+                                   )}
+                                   {!unlock.unlocked && (
+                                     <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/35 bg-rose-500/10 px-1.5 py-0.5 text-[6px] font-black uppercase tracking-widest text-rose-200">
+                                       <Icon name="lock" size={8} /> Bloqueado
+                                     </span>
+                                   )}
+                                 </div>
+                                 <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[8px] font-bold uppercase tracking-wider text-white/45">
+                                   <span className="inline-flex items-center gap-1"><Icon name="music" size={10} /> {stats.trackCount} tracks</span>
+                                   <span className="inline-flex items-center gap-1"><Icon name="clock" size={10} /> {stats.totalDurationLabel}</span>
+                                   <span className="inline-flex items-center gap-1"><Icon name="timer" size={10} /> {stats.avgBpm} BPM</span>
+                                   <span className="inline-flex items-center gap-1"><Icon name="target" size={10} /> {DIFFICULTY_LABEL[stats.avgDifficulty] ?? stats.avgDifficulty}</span>
+                                   <span className="inline-flex items-center gap-1 text-amber-200/80"><Icon name="star" size={10} /> {avgSpeedLabel}</span>
+                                   <span className="inline-flex items-center gap-1 text-sky-300/80"><Icon name="play" size={10} /> {stats.totalPlays.toLocaleString('es-VE')}</span>
+                                   <span className="inline-flex items-center gap-1 text-pink-300/80"><Icon name="heart" size={10} /> {likes.toLocaleString('es-VE')}</span>
+                                 </div>
+                                 {album.ownerName && (
+                                   <p className="mt-0.5 inline-flex items-center gap-1 text-[7px] font-bold uppercase tracking-widest text-white/30">
+                                     <Icon name="user" size={9} /> {album.ownerName}
+                                   </p>
+                                 )}
+                                 {!unlock.unlocked && unlock.reasons.length > 0 && (
+                                   <p className="mt-1 line-clamp-1 text-[7px] font-black uppercase tracking-widest text-rose-300/80">Requiere: {unlock.reasons.slice(0, 2).join(' · ')}</p>
+                                 )}
+                               </div>
+                               <div className="relative ml-1 flex shrink-0 items-center gap-2 border-l border-white/10 pl-3">
+                                 <ThreeDotMenu
+                                   size="sm"
+                                   title={`Opciones de ${album.name}`}
+                                   actions={[
+                                     { id: 'open', label: 'Abrir detalle del álbum', icon: 'info', onSelect: () => { setSelectedAlbumId(key); setSelectedTrack(null); } },
+                                     { id: 'play', label: 'Jugar álbum completo', icon: 'play', color: '#e879f9', onSelect: () => { if (unlock.unlocked) startAlbumRun(album, sanitizeAlbumConfig(album, loadAlbumConfig(album.id) ?? loadAlbumConfig(key))); else toast(`Álbum bloqueado. ${unlock.reasons.join(' · ')}`, 'error'); } },
+                                     { id: 'like', label: 'Marcar / quitar favorito', icon: 'heart', color: '#f472b6', onSelect: () => toggleFavoriteAlbum(album) },
+                                     { id: 'share', label: 'Compartir álbum', description: 'Compartir del sistema, copiar enlace o QR', icon: 'share', color: '#38bdf8', onSelect: () => setShareTarget({ title: `${album.name} · Álbum en MuzicMania`, text: `Mira el álbum "${album.name}" en MuzicMania — ${stats.trackCount} tracks.`, url: `${window.location.origin}/play?album=${encodeURIComponent(album.name)}` }) },
+                                     { id: 'report', label: 'Denunciar álbum', description: 'Incluye copyright y contenido robado', icon: 'flag', color: '#f43f5e', danger: true, onSelect: () => setReportModal({ targetType: 'album', target: `album:${key}`, label: album.name, targetRef: key }) },
+                                   ]}
+                                 />
+                                 <button
+                                   type="button"
+                                   onClick={(event) => {
+                                     event.stopPropagation();
+                                     if (!unlock.unlocked) { toast(`Álbum bloqueado. ${unlock.reasons.join(' · ')}`, 'error'); return; }
+                                     startAlbumRun(album, sanitizeAlbumConfig(album, loadAlbumConfig(album.id) ?? loadAlbumConfig(key)));
+                                   }}
+                                   title={unlock.unlocked ? 'Jugar álbum completo (tracks uno a uno)' : `Bloqueado: ${unlock.reasons.join(' · ')}`}
+                                   aria-label={`Jugar álbum ${album.name}`}
+                                   disabled={!unlock.unlocked}
+                                   className="inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-fuchsia-300/70 text-fuchsia-100 transition-all hover:scale-110 hover:bg-fuchsia-400/15 active:scale-95 disabled:cursor-not-allowed disabled:border-white/15 disabled:text-white/25"
+                                   style={{ boxShadow: unlock.unlocked ? '0 0 18px -6px rgba(232,121,249,0.75)' : undefined }}
+                                 >
+                                   <span className="relative inline-flex h-5 w-5 items-center justify-center">
+                                     <span className="absolute left-0 h-3.5 w-3.5">{I.play}</span>
+                                     <span className="absolute left-2 h-3.5 w-3.5">{I.play}</span>
+                                   </span>
+                                 </button>
+                                 <button
+                                   type="button"
+                                   onClick={(event) => { event.stopPropagation(); void toggleFavoriteAlbum(album); }}
+                                   title={liked ? 'Quitar álbum de favoritos' : 'Dar like al álbum'}
+                                   aria-label={liked ? 'Quitar álbum de favoritos' : 'Dar like al álbum'}
+                                   className={`grid h-10 w-10 place-items-center rounded-full border-2 transition-all hover:scale-110 active:scale-90 ${
+                                     liked ? 'border-neon-pink bg-neon-pink/10 text-neon-pink' : 'border-white/20 text-gray-400 hover:border-white/50 hover:text-white'
+                                   }`}
+                                 >
+                                   <Icon name="heart" size={17} />
+                                 </button>
+                                 <button
+                                   type="button"
+                                   onClick={(event) => { event.stopPropagation(); setSelectedAlbumId(key); setSelectedTrack(null); }}
+                                   title="Abrir detalle del álbum"
+                                   aria-label={`Abrir detalle de ${album.name}`}
+                                   className="grid h-9 w-9 place-items-center rounded-xl border border-white/10 bg-white/5 text-white/45 transition hover:border-fuchsia-300/40 hover:text-fuchsia-200"
+                                 >
+                                   <Icon name="chevronRight" size={15} />
+                                 </button>
+                               </div>
+                             </div>
+                           );
+                         })}
+                       </div>
+                     ) : (
+                       <div className="h-full flex flex-col items-center justify-center text-gray-600 gap-4">
+                         <div className="w-16 h-16 opacity-20"><Icon name="stack" size={54} /></div>
+                         <p className="text-sm font-bold uppercase tracking-widest text-center">No se encontraron álbumes con &quot;{searchQuery}&quot;</p>
+                         <button
+                           onClick={() => { setSearchQuery(''); setSearchUser(''); setFilterCategory('all'); setSelectedDifficulties([]); setSelectedAlbums([]); setSelectedAlbumKeys([]); setSpeedFilter('all'); setOriginFilter('all'); }}
+                           className="px-6 py-2 bg-fuchsia-400/10 border border-fuchsia-300/30 text-fuchsia-200 rounded-full font-header font-black text-[10px] uppercase tracking-widest hover:bg-fuchsia-400 hover:text-black transition-all"
+                         >
+                           {t.pages.play.resetSearch}
+                         </button>
+                       </div>
+                     )
+                   ) : paginatedTracks.length > 0 ? (
                      showAlbums ? (
                        (() => {
                          const paginatedGrouped = paginatedTracks.reduce((acc, track) => {
@@ -5365,7 +6197,7 @@ function PlayPageContent() {
                            acc[track.album].push(track);
                            return acc;
                          }, {} as Record<string, Track[]>);
-                         const paginatedAlbumNames = Object.keys(paginatedGrouped).sort((a, b) => a.localeCompare(b));
+                         const paginatedAlbumNames = Object.keys(paginatedGrouped);
                          return paginatedAlbumNames.map(album => {
                            const albumTracks = paginatedGrouped[album];
                            const totalLikes = albumTracks.reduce((sum, t) => sum + (realLikes[t.id] ?? t.likes), 0);
@@ -5382,7 +6214,7 @@ function PlayPageContent() {
                                    return (
                                      <div className="mb-2 flex items-center gap-3">
                                        <span className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-white/5">
-                                         {albumInfo?.cover ? <img src={albumInfo.cover} alt={`Portada de ${album}`} className="h-full w-full object-cover" /> : <span className={`grid h-full w-full place-items-center ${album === 'Álbum no declarado' ? 'text-amber-300' : 'text-gray-500'}`}>{album === 'Álbum no declarado' ? I.sad : I.album}</span>}
+                                         {albumInfo?.cover ? <img src={albumInfo.cover} alt={`Portada de ${album}`} className="h-full w-full object-cover" /> : <span className={`grid h-full w-full place-items-center ${album === 'Álbum no declarado' ? 'text-amber-300' : 'text-gray-500'}`}>{album === 'Álbum no declarado' ? I.sad : <Icon name="stack" size={22} />}</span>}
                                        </span>
                                        <span className="min-w-0">
                                          <span className={`block text-[7px] font-black uppercase tracking-widest ${albumInfo?.group === 'official' ? 'text-neon-purple' : 'text-emerald-300/70'}`}>
@@ -5415,7 +6247,7 @@ function PlayPageContent() {
                                {albumTracks.map((track) => renderTrackCard(track))}
                              </div>
                            );
-                         })
+                         });
                        })()
                      ) : (
                        <div className="space-y-3">
@@ -5427,7 +6259,7 @@ function PlayPageContent() {
                        <div className="w-16 h-16 opacity-20">{I.search}</div>
                        <p className="text-sm font-bold uppercase tracking-widest text-center">No se encontraron tracks con &quot;{searchQuery}&quot;</p>
                        <button 
-                         onClick={() => { setSearchQuery(''); setFilterCategory('all'); setSelectedDifficulties([]); }}
+                         onClick={() => { setSearchQuery(''); setSearchUser(''); setFilterCategory('all'); setSelectedDifficulties([]); setSelectedAlbums([]); setSelectedAlbumKeys([]); setSpeedFilter('all'); setOriginFilter('all'); }}
                          className="px-6 py-2 bg-neon-cyan/10 border border-neon-cyan/30 text-neon-cyan rounded-full font-header font-black text-[10px] uppercase tracking-widest hover:bg-neon-cyan hover:text-black transition-all"
                        >
                          {t.pages.play.resetSearch}
@@ -5487,12 +6319,72 @@ function PlayPageContent() {
                          <div className="w-3 h-3">{I.arrowRight}</div>
                        </button>
                       </div>
-                      <LevelMiniPlayer track={miniPlayerTrack} />
+                      <LevelMiniPlayer
+                        track={miniPlayerTrack}
+                        onPlayingChange={setMiniPlayerPlaying}
+                        onUseInEditor={(track) => {
+                          setEditorSeedTrack(track);
+                          setEditorSeedNonce((value) => value + 1);
+                          setStudioMounted(true);
+                          setPhase('crear');
+                        }}
+                      />
                   </div>
 
                 <div className="flex flex-col min-h-0">
                 <AnimatePresence mode="wait">
-                  {selectedTrack ? (
+                  {selectorMode === 'albums' && selectedAlbumEntry ? (
+                    (() => {
+                      const album = selectedAlbumEntry;
+                      const key = albumEntryKey(album);
+                      const trackUnlocks: Record<string, UnlockCheck> = {};
+                      for (const track of album.tracks) trackUnlocks[track.id] = trackUnlockCheck(track);
+                      const likedTracks: Record<string, boolean> = {};
+                      for (const track of album.tracks) likedTracks[track.id] = favorites.includes(track.id);
+                      return (
+                        <motion.div
+                          key="album-detail-panel"
+                          initial={{ opacity: 0, x: 8 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          exit={{ opacity: 0, x: 8 }}
+                          transition={{ type: 'tween', duration: 0.3, ease: 'easeOut' }}
+                          className="relative flex min-h-0 flex-1 flex-col"
+                        >
+                          <div className="absolute right-4 top-4 z-30">
+                            <ThreeDotMenu
+                              title={`Opciones de ${album.name}`}
+                              actions={[
+                                { id: 'info', label: 'Info del álbum', icon: 'info', onSelect: () => setAlbumInfoAlbum(album) },
+                                { id: 'like', label: 'Marcar / quitar favorito', icon: 'heart', color: '#f472b6', onSelect: () => toggleFavoriteAlbum(album) },
+                                { id: 'share', label: 'Compartir álbum', description: 'Compartir del sistema, copiar enlace o QR', icon: 'share', color: '#38bdf8', onSelect: () => setShareTarget({ title: `${album.name} · Álbum en MuzicMania`, text: `Mira el álbum "${album.name}" en MuzicMania — ${album.tracks.length} tracks.`, url: `${window.location.origin}/play?album=${encodeURIComponent(album.name)}` }) },
+                                { id: 'report', label: 'Denunciar álbum', description: 'Incluye copyright y contenido robado', icon: 'flag', color: '#f43f5e', danger: true, onSelect: () => setReportModal({ targetType: 'album', target: `album:${key}`, label: album.name, targetRef: key }) },
+                              ]}
+                            />
+                          </div>
+                          <AlbumDetailPanel
+                            album={album}
+                            accent={album.tracks[0]?.hexColor || '#22d3ee'}
+                            albumUnlock={albumUnlockCheck(album)}
+                            trackUnlocks={trackUnlocks}
+                            albumLikes={albumLikesCounts[key] ?? albumStats(album).totalLikes}
+                            favoriteAlbum={favoriteAlbums.includes(key)}
+                            liked={likedTracks}
+                            onToggleFavorite={() => { void toggleFavoriteAlbum(album); }}
+                            onSelectTrack={(albumTrack) => {
+                              const matched = selectorTracks.find((track) => track.id === albumTrack.id) ?? albumTrack;
+                              setSelectedAlbums([album.name]);
+                              setSelectorMode('tracks');
+                              setSelectedAlbumId(null);
+                              setSelectedTrack(matched as Track);
+                            }}
+                            onPlayAlbum={(targetAlbum, config) => { startAlbumRun(targetAlbum, config); }}
+                            getTrackRecord={(trackId) => getRecord(trackId)}
+                            onOpenAlbumInfo={(targetAlbum) => setAlbumInfoAlbum(targetAlbum)}
+                          />
+                        </motion.div>
+                      );
+                    })()
+                  ) : selectedTrack ? (
                     <motion.div
                       key="info-panel"
                       initial={{ opacity: 0, x: 8 }}
@@ -5501,6 +6393,13 @@ function PlayPageContent() {
                       transition={{ type: 'tween', duration: 0.35, ease: 'easeOut' }}
                        className="bg-black/80 backdrop-blur-2xl border border-white/10 rounded-[3rem] flex flex-col min-h-0 relative overflow-hidden"
                      >
+                      <div className="absolute right-4 top-4 z-30">
+                        <ThreeDotMenu
+                          actions={selectedTrack ? trackMenuActions(selectedTrack) : []}
+                          title={`Opciones de ${selectedTrack.name}`}
+                          className="border-white/20 bg-black/60"
+                        />
+                      </div>
                       <div className="flex-1 overflow-y-auto custom-scrollbar">
                          <div className="px-5 py-6">
                          {/* Banner estilo Discord - edge to edge */}
@@ -5526,10 +6425,22 @@ function PlayPageContent() {
                               {selectedTrack.name}
                             </h2>
                             <div className="mt-2">
-                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-black/70 backdrop-blur-md text-[9px] font-black text-neon-cyan uppercase tracking-widest border border-white/10">
-                                <svg viewBox="0 0 24 24" className="w-3 h-3 shrink-0 text-white" fill="none" stroke="currentColor" strokeWidth={2}><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>
-                                {selectedTrack.album}
-                              </span>
+                              <button
+                                type="button"
+                                onClick={() => openAlbumInfoByTrack(selectedTrack)}
+                                title="Abrir información del álbum"
+                                className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-black/70 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-widest text-neon-cyan backdrop-blur-md transition hover:border-neon-cyan/50 hover:bg-black/90"
+                              >
+                                <span className="relative block h-6 w-6 shrink-0 overflow-hidden rounded-md border border-white/10 bg-white/5">
+                                  {selectedTrackAlbumEntry?.cover ? (
+                                    <img src={selectedTrackAlbumEntry.cover} alt="" className="h-full w-full object-cover" />
+                                  ) : (
+                                    <span className="grid h-full w-full place-items-center text-white/45"><Icon name="stack" size={12} /></span>
+                                  )}
+                                </span>
+                                <span className="max-w-[11rem] truncate">{selectedTrack.album}</span>
+                                <Icon name="info" size={11} className="text-white/45" />
+                              </button>
                             </div>
                           </div>
                           <div className="flex flex-col items-end gap-1 shrink-0 mb-1">
@@ -5701,6 +6612,16 @@ function PlayPageContent() {
                          </div>
                          </div>
                          <div className="shrink-0 px-5 pb-4 pt-2 flex flex-col gap-4">
+                             {!selectedTrackUnlock.unlocked && (
+                               <div className="rounded-2xl border border-rose-400/35 bg-rose-500/10 p-3">
+                                 <p className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-rose-200">
+                                   <Icon name="lock" size={12} /> Track bloqueado
+                                 </p>
+                                 <p className="mt-1 text-[8px] font-bold uppercase tracking-widest text-rose-100/70">
+                                   {selectedTrackUnlock.reasons.join(' · ') || 'Completa los requisitos para jugar.'}
+                                 </p>
+                               </div>
+                             )}
                              <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
                                <div className="mb-2 flex items-center justify-between gap-2">
                                  <div>
@@ -5766,6 +6687,7 @@ function PlayPageContent() {
                                )}
                              </div>
                              <Button 
+                               disabled={!selectedTrackUnlock.unlocked}
                                onClick={() => selectedTrack && startTrackFromSelector(selectedTrack)}
                               style={(() => {
                                 const accent = selectedTrack ? (accentColors[selectedTrack.id] || selectedTrack.hexColor || '#22c55e') : '#22c55e';
@@ -5777,7 +6699,7 @@ function PlayPageContent() {
                               <div className="absolute inset-0 bg-white/10 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700" />
                               <span className="relative z-10 flex items-center justify-center gap-3" style={{ textShadow: '0 0 10px rgba(0,0,0,0.9), 0 0 5px rgba(0,0,0,0.8), 0 2px 4px rgba(0,0,0,0.8)' }}>
                                 <div className="w-6 h-6 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">{I.play}</div>
-                                {t.pages.play.playNow}
+                                {selectedTrackUnlock.unlocked ? t.pages.play.playNow : 'TRACK BLOQUEADO'}
                               </span>
                             </Button>
                          </div>
@@ -5875,6 +6797,92 @@ function PlayPageContent() {
               </AnimatePresence>
             </motion.div>
           ) : null}
+
+          <AlbumSelectorModal
+            open={isAlbumsOpen}
+            albums={selectorAlbums}
+            selected={
+              selectorMode === 'albums'
+                ? selectedAlbumKeys
+                : selectedAlbums
+                  .map((name) => selectorAlbums.find((album) => album.name === name))
+                  .filter((album): album is AlbumEntry => Boolean(album))
+                  .map((album) => albumEntryKey(album))
+            }
+            onSelectedChange={(keys) => {
+              if (selectorMode === 'albums') {
+                setSelectedAlbumKeys(keys);
+              } else {
+                setSelectedAlbums(
+                  keys
+                    .map((key) => selectorAlbums.find((album) => albumEntryKey(album) === key)?.name)
+                    .filter((name): name is string => Boolean(name)),
+                );
+              }
+            }}
+            onClose={() => setIsAlbumsOpen(false)}
+            onOpenAlbum={(album) => {
+              setIsAlbumsOpen(false);
+              setSelectorMode('albums');
+              setSelectedAlbumId(albumEntryKey(album));
+              setSelectedTrack(null);
+              setCurrentPage(1);
+            }}
+          />
+
+          <AlbumInfoModal
+            open={Boolean(albumInfoAlbum)}
+            album={albumInfoAlbum}
+            accent={albumInfoAlbum?.tracks[0]?.hexColor || '#22d3ee'}
+            albumLikes={
+              albumInfoAlbum
+                ? (albumLikesCounts[albumEntryKey(albumInfoAlbum)] ?? albumStats(albumInfoAlbum).totalLikes)
+                : 0
+            }
+            favorite={albumInfoAlbum ? favoriteAlbums.includes(albumEntryKey(albumInfoAlbum)) : false}
+            albumUnlock={
+              albumInfoAlbum
+                ? albumUnlockCheck(albumInfoAlbum)
+                : { unlocked: true, missingAlbums: [], missingTracks: [], missingInstructions: [], reasons: [] }
+            }
+            onToggleFavorite={(album) => { void toggleFavoriteAlbum(album); }}
+            onFilterAlbum={(album) => {
+              setSelectorMode('tracks');
+              setSelectedAlbums([album.name]);
+              setSelectedAlbumId(null);
+              setCurrentPage(1);
+            }}
+            onPlayAlbum={(album, config) => { startAlbumRun(album, config); }}
+            onOpenAlbumMode={(album) => {
+              setSelectorMode('albums');
+              setSelectedAlbumId(albumEntryKey(album));
+              setSelectedTrack(null);
+              setCurrentPage(1);
+            }}
+            onClose={() => setAlbumInfoAlbum(null)}
+          />
+
+          <RankedResultModal
+            result={rankedResult}
+            userId={user?.id ?? null}
+            onClose={() => setRankedResult(null)}
+            onOpenRoadmap={() => setRankedRoadmapOpen(true)}
+          />
+          <RankedProgressModal
+            open={rankedRoadmapOpen}
+            onClose={() => setRankedRoadmapOpen(false)}
+          />
+
+          <ShareModal target={shareTarget} onClose={() => setShareTarget(null)} />
+
+          <ReportModal
+            open={Boolean(reportModal)}
+            onClose={() => setReportModal(null)}
+            target={reportModal?.target ?? ''}
+            targetType={reportModal?.targetType ?? 'user'}
+            targetLabel={reportModal?.label}
+            targetRef={reportModal?.targetRef}
+          />
 
           {/* Floating error modal - outside hub phase */}
           <AnimatePresence>
@@ -6051,6 +7059,9 @@ function PlayPageContent() {
                 {/* Overlay de Pausa */}
                 {activeGameState.isPaused && selectedTrack && resumeCountdown === null && (
                   <div className="absolute inset-0 bg-black/85 backdrop-blur-xl z-40 flex flex-col items-center justify-center pointer-events-auto overflow-y-auto">
+                    <div className="absolute right-4 top-4 z-30">
+                      <ThreeDotMenu actions={trackMenuActions(selectedTrack)} title={`Opciones de ${selectedTrack.name}`} />
+                    </div>
                     <div className="max-w-2xl w-full mx-auto px-6 py-8">
                       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="mb-4 flex justify-center">
                         <div className="relative">
@@ -6065,6 +7076,45 @@ function PlayPageContent() {
                           </span>
                         </div>
                       </motion.div>
+                      {albumRun && (
+                        <motion.div initial={{ y: 16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="mb-4 rounded-2xl border border-fuchsia-300/30 bg-black/65 p-3.5 backdrop-blur-xl">
+                          <div className="flex items-center gap-3">
+                            <span className="relative block h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-white/5">
+                              {albumRun.album.cover ? <img src={albumRun.album.cover} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full w-full place-items-center text-white/35"><Icon name="stack" size={18} /></span>}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className="inline-flex items-center gap-1.5 text-[7px] font-black uppercase tracking-[0.25em] text-fuchsia-300"><Icon name="stack" size={10} /> Álbum · {albumRun.album.name}</p>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                                <p className="truncate font-header text-base font-black uppercase italic text-white">{selectedTrack.name}</p>
+                                <span className="rounded-full border border-cyan-300/35 bg-cyan-400/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-cyan-200">
+                                  Nivel {albumRun.position + 1} / {albumRun.queue.length}
+                                </span>
+                                {!albumRun.sane && (
+                                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/35 bg-amber-400/10 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-amber-200">
+                                    <Icon name="warning" size={9} /> Sin récords online
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                          {albumRun.queue.length > albumRun.position + 1 && (
+                            <div className="mt-3">
+                              <p className="mb-1.5 text-[7px] font-black uppercase tracking-[0.25em] text-white/35">Siguientes en la tanda ({albumRun.queue.length - albumRun.position - 1})</p>
+                              <div className="max-h-36 space-y-1 overflow-y-auto pr-1 custom-scrollbar">
+                                {albumRun.queue.slice(albumRun.position + 1).map((item, index) => (
+                                  <div key={`${item.track.id}:${albumRun.position + 1 + index}`} className="flex items-center gap-2 rounded-lg border border-white/5 bg-white/[0.03] px-2.5 py-1.5">
+                                    <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md border border-white/10 bg-black/40 text-[7px] font-black text-white/45">{albumRun.position + index + 2}</span>
+                                    <span className="min-w-0 flex-1 truncate text-[8px] font-bold uppercase tracking-wider text-white/70">{item.track.name}</span>
+                                    <span className="shrink-0 text-[7px] font-black uppercase tracking-widest text-cyan-200/70">{CHART_COMPLEXITIES.find((entry) => entry.id === item.complexity)?.label ?? item.complexity}</span>
+                                    {item.multiplier > 1 && <span className="shrink-0 rounded-md border border-amber-300/25 bg-amber-400/10 px-1.5 py-0.5 text-[7px] font-black text-amber-200">×{item.multiplier.toFixed(2)}</span>}
+                                    {item.duplicateIndex > 0 && <span className="shrink-0 rounded-md border border-fuchsia-300/25 bg-fuchsia-400/10 px-1.5 py-0.5 text-[6px] font-black uppercase tracking-widest text-fuchsia-200">Repetido</span>}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </motion.div>
+                      )}
                       <motion.h1 initial={{y:-30,opacity:0}} animate={{y:0,opacity:1}} className="text-4xl md:text-6xl font-header font-black uppercase italic tracking-tighter text-white drop-shadow-[0_0_50px_rgba(255,255,255,0.3)] text-center mb-1">{t.pages.play.paused.toUpperCase()}</motion.h1>
                       <p className="text-gray-500 uppercase tracking-[0.4em] font-bold text-xs text-center mb-6">{t.pages.play.pausedHint}</p>
 
@@ -6311,6 +7361,39 @@ function PlayPageContent() {
           {phase === 'results' && selectedTrack && (
             <motion.div key="results" initial="hidden" animate="visible" exit="exit" variants={sectionVariants} className="max-w-5xl mx-auto w-full my-auto px-4 md:px-6">
               <AfterGameAd />
+              {albumRun && (
+                <div className="mb-4 rounded-[2rem] border border-fuchsia-300/25 bg-black/65 p-4 shadow-2xl backdrop-blur-2xl">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <p className="inline-flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.25em] text-fuchsia-200">
+                      <Icon name="stack" size={13} /> Álbum · {albumRun.album.name}
+                    </p>
+                    <p className="text-[8px] font-black uppercase tracking-widest text-white/40">
+                      Track {Math.min(albumRun.results.length, albumRun.queue.length)} de {albumRun.queue.length}
+                      {!albumRun.sane ? ' · Con ventajas (sin récords online)' : ''}
+                    </p>
+                  </div>
+                  <div className="max-h-44 space-y-1 overflow-y-auto pr-1 custom-scrollbar">
+                    {albumRun.queue.map((item, index) => {
+                      const result = albumRun.results[index];
+                      const active = index === albumRun.results.length - 1 && phase === 'results' && selectedTrack?.id === item.track.id;
+                      return (
+                        <div key={`${item.track.id}:${index}`} className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 ${active ? 'border-cyan-300/45 bg-cyan-400/10' : result ? 'border-white/8 bg-white/[0.03]' : 'border-white/5 bg-black/30 opacity-60'}`}>
+                          <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md border border-white/10 bg-black/40 text-[7px] font-black text-white/45">{index + 1}</span>
+                          <span className="min-w-0 flex-1 truncate text-[8px] font-bold uppercase tracking-wider text-white/75">{item.track.name}</span>
+                          {result ? (
+                            <>
+                              <span className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[7px] font-black ${result.failed ? 'border-rose-400/35 bg-rose-500/10 text-rose-200' : 'border-emerald-400/25 bg-emerald-400/10 text-emerald-200'}`}>{result.failed ? 'Fallado' : result.grade}</span>
+                              <span className="shrink-0 text-[8px] font-black tabular-nums text-white/60">{result.score.toLocaleString('es-VE')}</span>
+                            </>
+                          ) : (
+                            <span className="shrink-0 text-[7px] font-black uppercase tracking-widest text-white/30">Pendiente</span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
               {localDuel && (
                 <div className="mb-4 rounded-[2rem] border border-neon-pink/25 bg-black/65 p-4 shadow-2xl backdrop-blur-2xl">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -6518,6 +7601,34 @@ function PlayPageContent() {
                            Salir
                          </Button>
                        </>
+                     ) : albumRun ? (
+                       albumRun.results.length < albumRun.queue.length ? (
+                         <>
+                           <Button onClick={nextAlbumRunTrack} size="lg" className="!bg-fuchsia-400 text-black font-black px-4 py-3 text-xs shadow-[0_0_30px_rgba(232,121,249,0.4)] hover:scale-105 transition-all flex items-center gap-2 flex-1 md:flex-initial">
+                             <div className="w-4 h-4">{I.play}</div>
+                             Siguiente del álbum ({albumRun.results.length + 1}/{albumRun.queue.length})
+                           </Button>
+                           <Button onClick={retryAlbumRunTrack} variant="outline" size="lg" className="border-white/20 text-white font-black px-4 py-3 text-xs hover:bg-white/5 transition-all flex items-center gap-2 flex-1 md:flex-initial">
+                             <div className="w-4 h-4">{I.refresh}</div>
+                             Reintentar track
+                           </Button>
+                           <Button onClick={handleAbortGame} variant="outline" size="lg" className="border-red-400/45 text-red-300 font-black px-4 py-3 text-xs hover:bg-red-500/15 transition-all flex items-center gap-2 flex-1 md:flex-initial">
+                             <div className="w-4 h-4">{I.stop}</div>
+                             Salir del álbum
+                           </Button>
+                         </>
+                       ) : (
+                         <>
+                           <Button onClick={() => startAlbumRun(albumRun.album, albumRun.config)} size="lg" className="!bg-fuchsia-400 text-black font-black px-4 py-3 text-xs shadow-[0_0_30px_rgba(232,121,249,0.4)] hover:scale-105 transition-all flex items-center gap-2 flex-1 md:flex-initial">
+                             <div className="w-4 h-4">{I.refresh}</div>
+                             Repetir álbum
+                           </Button>
+                           <Button onClick={handleAbortGame} variant="outline" size="lg" className="border-white/20 text-white font-black px-4 py-3 text-xs hover:bg-white/5 transition-all flex items-center gap-2 flex-1 md:flex-initial">
+                             <div className="w-4 h-4">{I.album}</div>
+                             Cambiar álbum
+                           </Button>
+                         </>
+                       )
                      ) : (
                        <>
                          <Button onClick={() => handleStartGame(selectedTrack)} variant="outline" size="lg" className="border-white/20 text-white font-black px-4 py-3 text-xs hover:bg-white/5 transition-all flex items-center gap-2 flex-1 md:flex-initial">

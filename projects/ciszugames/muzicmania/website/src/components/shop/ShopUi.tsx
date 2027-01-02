@@ -9,6 +9,7 @@ import { useSeasonT } from '@/lib/seasonI18n';
 import { localized } from '@/lib/seasons';
 import { BeatzIcon } from '@/components/icons/MuzicBrandIcons';
 import { fileReport, followUser } from '@/lib/economy/client';
+import ShareModal, { type ShareTarget } from '@/components/share/ShareModal';
 import type { ShopCreator, ShopCurrency, ShopItem } from '@/lib/economy/types';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -327,6 +328,14 @@ export function FlagIcon({ size = 13 }: IconProps) {
 export function InfoCircleIcon({ size = 13 }: IconProps) {
   return <SvgBase size={size}><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 7.5h.01" /></SvgBase>;
 }
+export function ShareIcon({ size = 13 }: IconProps) {
+  return (
+    <SvgBase size={size}>
+      <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
+    </SvgBase>
+  );
+}
+
 export function CopyIcon({ size = 13 }: IconProps) {
   return (
     <SvgBase size={size}>
@@ -1099,7 +1108,7 @@ export function SeasonCurrencySelector({
 // ─────────────────────────────────────────────────────────────────────────────
 // Menú 3 puntos: seguir/ver perfiles, denunciar artículo/cuentas e información
 // ─────────────────────────────────────────────────────────────────────────────
-const REPORT_REASON_OPTIONS: Array<{ id: 'spam' | 'harassment' | 'hate' | 'nudity' | 'impersonation' | 'cheating' | 'scam' | 'other'; label: string }> = [
+const REPORT_REASON_OPTIONS: Array<{ id: 'spam' | 'harassment' | 'hate' | 'nudity' | 'impersonation' | 'cheating' | 'scam' | 'copyright' | 'stolen_content' | 'other'; label: string }> = [
   { id: 'spam', label: 'Spam' },
   { id: 'harassment', label: 'Acoso' },
   { id: 'hate', label: 'Odio' },
@@ -1107,6 +1116,8 @@ const REPORT_REASON_OPTIONS: Array<{ id: 'spam' | 'harassment' | 'hate' | 'nudit
   { id: 'impersonation', label: 'Suplantación' },
   { id: 'cheating', label: 'Trampas' },
   { id: 'scam', label: 'Estafa' },
+  { id: 'copyright', label: 'Copyright' },
+  { id: 'stolen_content', label: 'Contenido robado' },
   { id: 'other', label: 'Otro' },
 ];
 
@@ -1136,6 +1147,7 @@ function ReportModal({
   const [accountIndex, setAccountIndex] = useState(0);
   const [reason, setReason] = useState<typeof REPORT_REASON_OPTIONS[number]['id']>('spam');
   const [explanation, setExplanation] = useState('');
+  const [evidence, setEvidence] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const selectedCreator = creators[accountIndex]?.creator;
@@ -1155,6 +1167,7 @@ function ReportModal({
         target_ref: mode === 'item' ? `${item.name} (${item.id})` : (selectedCreator?.username ? `@${selectedCreator.username}` : item.name),
         reason,
         explanation: explanation.trim(),
+        evidence_url: evidence.trim() || null,
       });
       toast('Denuncia enviada. El equipo de moderación la revisará.', 'success');
       onClose();
@@ -1227,13 +1240,21 @@ function ReportModal({
         </div>
         <textarea
           value={explanation}
-          onChange={(event) => setExplanation(event.target.value.slice(0, 1000))}
+          onChange={(event) => setExplanation(event.target.value.slice(0, 4000))}
           rows={4}
+          maxLength={4000}
           placeholder="Describe el problema con detalle…"
           className="w-full resize-none rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-[11px] text-white outline-none placeholder:text-white/25 focus:border-rose-300/50"
         />
+        <input
+          value={evidence}
+          onChange={(event) => setEvidence(event.target.value.slice(0, 500))}
+          maxLength={500}
+          placeholder="URL de evidencia (opcional) — https://…"
+          className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-[10px] text-white outline-none placeholder:text-white/25 focus:border-rose-300/50"
+        />
         <div className="flex items-center justify-between text-[8px] font-bold uppercase tracking-widest text-white/30">
-          <span>{explanation.trim().length}/10 mínimo</span>
+          <span>{explanation.trim().length}/10 mínimo · máx. 4000</span>
           {error && <span className="text-rose-300 normal-case tracking-normal">{error}</span>}
         </div>
       </div>
@@ -1266,6 +1287,7 @@ export function ShopItemActionsMenu({
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [reportMode, setReportMode] = useState<'item' | 'account' | null>(null);
+  const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null);
   const [followBusy, setFollowBusy] = useState<string | null>(null);
   const anchorRef = useRef<HTMLDivElement | null>(null);
   const close = useCallback(() => setOpen(false), []);
@@ -1345,6 +1367,21 @@ export function ShopItemActionsMenu({
           >
             <CopyIcon size={13} /> Copiar ID
           </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              setShareTarget({
+                title: `${item.name} · Twangies`,
+                text: `Mira este artículo de MuzicMania: ${item.name}.`,
+                url: `${window.location.origin}/shop?item=${encodeURIComponent(item.slug)}`,
+              });
+            }}
+            className={rowClass}
+          >
+            <ShareIcon size={13} /> Compartir artículo
+          </button>
           <div className="my-1 h-px bg-white/5" />
           {creators.map(({ role, label, creator }) => (
             <React.Fragment key={role}>
@@ -1371,6 +1408,21 @@ export function ShopItemActionsMenu({
                   >
                     <UserIcon size={13} /> Ver perfil del {label}
                   </Link>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpen(false);
+                      setShareTarget({
+                        title: `${creator.name} · MuzicMania`,
+                        text: `Mira el perfil de ${label} de ${creator.name} en MuzicMania.`,
+                        url: `${window.location.origin}${creatorHref(creator)}`,
+                      });
+                    }}
+                    className={rowClass}
+                  >
+                    <ShareIcon size={13} /> Compartir perfil del {label}
+                  </button>
                 </>
               )}
             </React.Fragment>
@@ -1402,6 +1454,7 @@ export function ShopItemActionsMenu({
         shopPortalRoot(),
       )}
       {reportMode && <ReportModal mode={reportMode} item={item} onClose={() => setReportMode(null)} />}
+      <ShareModal target={shareTarget} onClose={() => setShareTarget(null)} />
     </div>
   );
 }

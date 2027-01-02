@@ -31,6 +31,15 @@ const categoryEmoji: Record<string, string> = {
   '+18': '🔞',
 };
 const catEmoji = (cat: string): string => categoryEmoji[cat] ?? '📁';
+const CAT_EN: Record<string, string> = {
+  'Música': 'Music', 'Diversión': 'Fun', 'Economía': 'Economy', 'Información': 'Information',
+  'Utilidad': 'Utility', 'Moderación': 'Moderation', 'Configuración': 'Configuration', 'Niveles': 'Levels',
+  'Social': 'Social', 'Presentación': 'Profile', 'Búsqueda': 'Search', 'Secreto': 'Secret',
+  'General': 'General', '+18': '+18',
+};
+const catName = (cat: string, L: 'es' | 'en') => (L === 'en' ? (CAT_EN[cat] ?? cat) : cat);
+const noDesc = (L: 'es' | 'en') => tr(L, 'Sin descripción', 'No description');
+
 
 const command: BotCommand = {
   name: 'help',
@@ -76,11 +85,11 @@ const command: BotCommand = {
           );
         }
         const list = listedCommands.filter((c) => (c.category || 'General') === categoryMatch);
-        const lines = list.map((c) => `\`cz!${c.name}\` - ${c.description || 'Sin descripción'}`);
+        const lines = list.map((c) => `\`cz!${c.name}\` - ${c.description || noDesc(L)}`);
         const description = lines.join('\n');
         const categoryEmbed = new EmbedBuilder()
           .setColor('#4f46e5')
-          .setTitle(`${catEmoji(categoryMatch)} ${categoryMatch}`)
+          .setTitle(`${catEmoji(categoryMatch)} ${catName(categoryMatch, L)}`)
           .setDescription(description.length > 4000 ? `${description.slice(0, 3990)}…` : description)
           .setFooter({
             text: tr(L, `CiszuBot • ${list.length} comandos`, `CiszuBot • ${list.length} commands`),
@@ -92,9 +101,9 @@ const command: BotCommand = {
       if (!found) {
         const errorEmbed = new EmbedBuilder()
           .setColor('#4f46e5')
-          .setTitle('❌ Comando no encontrado')
-          .setDescription(`No se encontró el comando \`${name}\``)
-          .addFields({ name: '💡 Sugerencia', value: 'Usa `cz!help` para ver todos los comandos disponibles', inline: false })
+          .setTitle(tr(L, '❌ Comando no encontrado', '❌ Command not found'))
+          .setDescription(tr(L, `No se encontró el comando \`${name}\``, `Command \`${name}\` was not found`))
+          .addFields({ name: tr(L, '💡 Sugerencia', '💡 Suggestion'), value: tr(L, 'Usa `cz!help` para ver todos los comandos disponibles', 'Use `cz!help` to see all available commands'), inline: false })
           .setFooter({ text: 'CiszuBot', iconURL: message.client.user?.displayAvatarURL() })
           .setTimestamp();
         return message.reply({ embeds: [errorEmbed] });
@@ -102,11 +111,11 @@ const command: BotCommand = {
 
       const embed = new EmbedBuilder()
         .setColor('#4f46e5')
-        .setTitle(`📖 Comando: ${found.name}`)
-        .setDescription(found.description || 'Sin descripción disponible')
+        .setTitle(tr(L, `📖 Comando: ${found.name}`, `📖 Command: ${found.name}`))
+        .setDescription(found.description || tr(L, 'Sin descripción disponible', 'No description available'))
         .addFields(
-          { name: '📝 Uso', value: `\`${found.usage || `cz!${found.name}`}\``, inline: true },
-          { name: '📂 Categoría', value: found.category || 'General', inline: true },
+          { name: tr(L, '📝 Uso', '📝 Usage'), value: `\`${found.usage || `cz!${found.name}`}\``, inline: true },
+          { name: tr(L, '📂 Categoría', '📂 Category'), value: catName(found.category || 'General', L), inline: true },
         );
       if (found.aliases.length > 0) {
         embed.addFields({ name: '🔗 Aliases', value: found.aliases.map((a) => `\`${a}\``).join(', '), inline: false });
@@ -114,12 +123,12 @@ const command: BotCommand = {
       const detailSlug = resolveFeatureForCommand(found);
       const detailState = detailSlug ? await getFeatureState(detailSlug) : null;
       if (detailState && !detailState.enabled) {
-        embed.addFields({ name: '⛔ Desactivada', value: detailState.reason ?? 'Sin motivo especificado', inline: false });
+        embed.addFields({ name: tr(L, '⛔ Desactivada', '⛔ Disabled'), value: detailState.reason ?? tr(L, 'Sin motivo especificado', 'No reason specified'), inline: false });
       }
       if (found.category === '+18' && !nsfwAllowed) {
         embed.addFields({
-          name: '🔞 +18 desactivado',
-          value: 'Actívalo en el dashboard → **General** → **+18**.',
+          name: tr(L, '🔞 +18 desactivado', '🔞 +18 disabled'),
+          value: tr(L, 'Actívalo en el dashboard → **General** → **+18**.', 'Enable it in the dashboard → **General** → **+18**.'),
           inline: false,
         });
       }
@@ -127,7 +136,7 @@ const command: BotCommand = {
         const beta = await isPremiumBeta();
         embed.addFields({
           name: '⭐ Premium',
-          value: beta ? 'Gratis durante la beta' : 'Requiere Premium del servidor',
+          value: beta ? tr(L, 'Gratis durante la beta', 'Free during beta') : tr(L, 'Requiere Premium del servidor', 'Requires server Premium'),
           inline: false,
         });
       }
@@ -144,8 +153,8 @@ const command: BotCommand = {
     const totalServers = message.client.guilds?.cache.size ?? 1;
     const embed = new EmbedBuilder()
       .setColor('#4f46e5')
-      .setTitle('🤖 CiszuBot - Ayuda y Comandos')
-      .setDescription(`¡Hola! Soy CiszuBot, el bot todo en uno. Tengo **${listedCommands.length} comandos** disponibles y estoy sirviendo en **${totalServers} servidor(es)**.`)
+      .setTitle(tr(L, '🤖 CiszuBot - Ayuda y Comandos', '🤖 CiszuBot - Help & Commands'))
+      .setDescription(tr(L, `¡Hola! Soy CiszuBot, el bot todo en uno. Tengo **${listedCommands.length} comandos** disponibles y estoy sirviendo en **${totalServers} servidor(es)**.`, `Hi! I am CiszuBot, the all-in-one bot. I have **${listedCommands.length} commands** available and I am serving **${totalServers} server(s)**.`))
       .setThumbnail(BOT_ASSETS.isotype)
       .setImage(BOT_ASSETS.wordmark)
       .setFooter({
@@ -157,7 +166,7 @@ const command: BotCommand = {
     const categories: Record<string, string[]> = {};
     for (const cmd of listedCommands) {
       const cat = cmd.category || 'General';
-      (categories[cat] ??= []).push(`\`cz!${cmd.name}\` - ${cmd.description || 'Sin descripción'}`);
+      (categories[cat] ??= []).push(`\`cz!${cmd.name}\` - ${cmd.description || noDesc(L)}`);
     }
     const categoryEntries = Object.entries(categories).sort(([a], [b]) => {
       if (a === '+18') return 1;
@@ -194,7 +203,7 @@ const command: BotCommand = {
       const sample = allCommands.find((c) => (c.category || 'General') === cat);
       const catSlug = sample ? resolveFeatureForCommand(sample) : null;
       const catState = catSlug ? await getFeatureState(catSlug) : null;
-      const mark = catState && !catState.enabled ? ' · ⛔ desactivada' : '';
+      const mark = catState && !catState.enabled ? tr(L, ' · ⛔ desactivada', ' · ⛔ disabled') : '';
       const chunks = chunkLines(list);
       for (const [i, chunk] of chunks.entries()) {
         if (usedFields >= MAX_CATEGORY_FIELDS || usedChars + chunk.length > MAX_CATEGORY_CHARS) {
@@ -202,7 +211,7 @@ const command: BotCommand = {
           continue;
         }
         embed.addFields({
-          name: `${catEmoji(cat)} ${cat}${mark}${i > 0 ? ' (cont.)' : ''}`,
+          name: `${catEmoji(cat)} ${catName(cat, L)}${mark}${i > 0 ? ' (cont.)' : ''}`,
           value: chunk,
           inline: false,
         });
@@ -212,34 +221,34 @@ const command: BotCommand = {
     }
     if (omittedCommands > 0) {
       embed.addFields({
-        name: '➕ Más comandos',
-        value: `Hay **${omittedCommands}** comandos más. Usa el menú de abajo o \`cz!help <categoría>\` para verlos, o la lista completa en ${LINKS.website}/commands`,
+        name: tr(L, '➕ Más comandos', '➕ More commands'),
+        value: tr(L, `Hay **${omittedCommands}** comandos más. Usa el menú de abajo o \`cz!help <categoría>\` para verlos, o la lista completa en ${LINKS.website}/commands`, `There are **${omittedCommands}** more commands. Use the menu below or \`cz!help <category>\` to see them, or the full list at ${LINKS.website}/commands`),
         inline: false,
       });
     }
 
     if (!nsfwAllowed) {
       embed.addFields({
-        name: '🔞 +18 · ⛔ desactivada',
-        value: 'Activa los tres candados en el dashboard → **General** → **+18** para ver estos comandos.',
+        name: tr(L, '🔞 +18 · ⛔ desactivada', '🔞 +18 · ⛔ disabled'),
+        value: tr(L, 'Activa los tres candados en el dashboard → **General** → **+18** para ver estos comandos.', 'Enable all three locks in the dashboard → **General** → **+18** to see these commands.'),
         inline: false,
       });
     }
 
     embed.addFields(
       {
-        name: '🔧 Información del Bot',
+        name: tr(L, '🔧 Información del Bot', '🔧 Bot Information'),
         value: `• ${tr(L, 'Prefijo', 'Prefix')}: \`cz!\`\n• ${tr(L, 'Comandos', 'Commands')}: ${allCommands.length}\n• ${tr(L, 'Servidores', 'Servers')}: ${totalServers}\n• ${tr(L, 'Idioma', 'Language')}: ${L === 'en' ? 'English' : 'Español'}`,
         inline: true,
       },
       {
-        name: '🌟 Consejos Rápidos',
-        value: '• Usa `cz!help <comando>` para info detallada\n• Puedes mencionarme en lugar del prefijo\n• Los comandos no distinguen mayúsculas',
+        name: tr(L, '🌟 Consejos Rápidos', '🌟 Quick Tips'),
+        value: tr(L, '• Usa `cz!help <comando>` para info detallada\n• Puedes mencionarme en lugar del prefijo\n• Los comandos no distinguen mayúsculas', '• Use `cz!help <command>` for detailed info\n• You can mention me instead of the prefix\n• Commands are case-insensitive'),
         inline: true,
       },
       {
-        name: '🌐 Web oficial',
-        value: `Estado en vivo, comandos, votación y soporte: ${LINKS.website}`,
+        name: tr(L, '🌐 Web oficial', '🌐 Official website'),
+        value: tr(L, `Estado en vivo, comandos, votación y soporte: ${LINKS.website}`, `Live status, commands, voting and support: ${LINKS.website}`),
         inline: false,
       },
     );
@@ -251,11 +260,11 @@ const command: BotCommand = {
     catOptions.push('+18');
     const selectMenu = new StringSelectMenuBuilder()
       .setCustomId('help_select')
-      .setPlaceholder('Selecciona una categoría de comandos')
+      .setPlaceholder(tr(L, 'Selecciona una categoría de comandos', 'Select a command category'))
       .addOptions(
         catOptions.slice(0, 25).map((cat) => ({
-          label: cat,
-          description: cat === '+18' ? 'Contenido para adultos (solo canales NSFW)' : `Comandos de la categoría ${cat}`,
+          label: catName(cat, L),
+          description: cat === '+18' ? tr(L, 'Contenido para adultos (solo canales NSFW)', 'Adult content (NSFW channels only)') : tr(L, `Comandos de la categoría ${catName(cat, L)}`, `Commands in the ${catName(cat, L)} category`),
           value: `cat:${cat}`,
           emoji: catEmoji(cat),
           disabled: cat === '+18' && !nsfwAllowed,

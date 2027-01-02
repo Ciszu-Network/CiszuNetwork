@@ -86,6 +86,7 @@ interface EditorPanelProps {
   onOpenSongLibrary: () => void;
   onRefreshAlbums: () => Promise<void> | void;
   onManageAlbums: () => void;
+  onResendArtistCertificate?: () => void | Promise<void>;
   onTabChange: (tab: RightPanelTab) => void;
   onUpdateProject: (patch: Partial<EditorProjectState>, coalesceKey?: string) => void;
   onGenerateSkeleton: () => void;
@@ -2639,6 +2640,7 @@ export default function EditorPanel({
   onOpenSongLibrary,
   onRefreshAlbums,
   onManageAlbums,
+  onResendArtistCertificate,
   onTabChange,
   onUpdateProject,
   onGenerateSkeleton,
@@ -2918,6 +2920,16 @@ export default function EditorPanel({
                             <p className={`truncate text-[10px] font-black uppercase ${theme.text}`}>{project.artist || 'Artista'}</p>
                             <p className={`text-[7px] font-bold uppercase tracking-widest ${theme.faint}`}>Cuenta oficial enlazada · recibe mención Artista/Autor</p>
                           </div>
+                          {onResendArtistCertificate && (
+                            <button
+                              type="button"
+                              onClick={() => { void onResendArtistCertificate(); }}
+                              title="Reenviar notificación de certificado/mención de artista"
+                              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[7px] font-black uppercase tracking-widest ${theme.buttonPrimary}`}
+                            >
+                              <EditorIcon name="verified" size={10} /> Reenviar
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => onUpdateProject({ artistUserId: null, artist: '' }, 'proj-artist-profile')}
@@ -3280,6 +3292,144 @@ export default function EditorPanel({
                   Los niveles oficiales requieren permisos de staff con editor oficial; tus proyectos se guardan como borradores/publicaciones de comunidad.
                 </p>
               )}
+            </div>
+
+            <div className={`space-y-2.5 rounded-xl border p-3 ${theme.cardSoft}`}>
+              <SectionTitle icon="lock" title="Desbloqueo del track" hint="Orden e instrucciones" theme={theme} />
+              <label className="flex items-start justify-between gap-2 rounded-lg border border-white/10 bg-black/20 px-2.5 py-2 text-[8px] font-black uppercase tracking-widest text-white/65">
+                <span className="inline-flex items-center gap-1.5"><EditorIcon name="lock" size={11} /> Desbloqueo por orden</span>
+                <input
+                  type="checkbox"
+                  checked={project.unlockByOrder === true}
+                  onChange={(event) => onUpdateProject({ unlockByOrder: event.target.checked })}
+                  className="mt-0.5 h-3.5 w-3.5 accent-cyan-400"
+                />
+              </label>
+              {project.unlockByOrder && (
+                <div className="space-y-2 rounded-lg border border-cyan-400/20 bg-cyan-400/[0.04] p-2.5">
+                  <p className="text-[7px] font-black uppercase tracking-widest text-cyan-200/70">Requisitos para desbloquear (selección múltiple)</p>
+                  <div className="max-h-36 space-y-1 overflow-y-auto pr-1 custom-scrollbar">
+                    {[
+                      ...albums.map((album) => ({ key: `community:${album.id}`, label: album.name, kind: 'Álbum' })),
+                      ...Array.from(new Set(tracks.map((track) => track.album).filter(Boolean))).map((name) => ({ key: `official:${name}`, label: name, kind: 'Álbum oficial' })),
+                    ].map((option) => {
+                      const selected = (project.unlockRequirements?.albums ?? []).includes(option.key);
+                      return (
+                        <button
+                          key={`album:${option.key}`}
+                          type="button"
+                          onClick={() => {
+                            const current = project.unlockRequirements?.albums ?? [];
+                            const nextAlbums = selected ? current.filter((item) => item !== option.key) : [...current, option.key];
+                            onUpdateProject({ unlockRequirements: { ...(project.unlockRequirements ?? { albums: [], tracks: [] }), albums: nextAlbums } });
+                          }}
+                          className={`flex w-full items-center gap-2 rounded-md border px-2 py-1 text-left text-[8px] font-bold transition ${selected ? 'border-cyan-400/45 bg-cyan-400/10 text-cyan-100' : 'border-white/5 bg-black/20 text-white/45 hover:text-white'}`}
+                        >
+                          <span className={`grid h-3 w-3 shrink-0 place-items-center rounded border ${selected ? 'border-cyan-300 bg-cyan-300 text-black' : 'border-white/25'}`}>{selected && <EditorIcon name="check" size={8} />}</span>
+                          <EditorIcon name="folder" size={10} />
+                          <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                          <span className="text-[6px] uppercase tracking-widest opacity-50">{option.kind}</span>
+                        </button>
+                      );
+                    })}
+                    {[
+                      ...tracks.map((track) => ({ key: track.id, label: track.name, kind: 'Track' })),
+                      ...(project.trackId && !tracks.some((track) => track.id === project.trackId)
+                        ? [{ key: project.trackId, label: 'Track actual', kind: 'Track' }]
+                        : []),
+                    ].map((option) => {
+                      const selected = (project.unlockRequirements?.tracks ?? []).includes(option.key);
+                      return (
+                        <button
+                          key={`track:${option.key}`}
+                          type="button"
+                          onClick={() => {
+                            const current = project.unlockRequirements?.tracks ?? [];
+                            const nextTracks = selected ? current.filter((item) => item !== option.key) : [...current, option.key];
+                            onUpdateProject({ unlockRequirements: { ...(project.unlockRequirements ?? { albums: [], tracks: [] }), tracks: nextTracks } });
+                          }}
+                          className={`flex w-full items-center gap-2 rounded-md border px-2 py-1 text-left text-[8px] font-bold transition ${selected ? 'border-fuchsia-400/45 bg-fuchsia-400/10 text-fuchsia-100' : 'border-white/5 bg-black/20 text-white/45 hover:text-white'}`}
+                        >
+                          <span className={`grid h-3 w-3 shrink-0 place-items-center rounded border ${selected ? 'border-fuchsia-300 bg-fuchsia-300 text-black' : 'border-white/25'}`}>{selected && <EditorIcon name="check" size={8} />}</span>
+                          <EditorIcon name="music" size={10} />
+                          <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                          <span className="text-[6px] uppercase tracking-widest opacity-50">{option.kind}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex gap-1.5">
+                    <input
+                      type="text"
+                      placeholder="ID/valor de requisito adicional…"
+                      onKeyDown={(event) => {
+                        if (event.key !== 'Enter') return;
+                        event.preventDefault();
+                        const value = event.currentTarget.value.trim();
+                        if (!value) return;
+                        const current = project.unlockRequirements?.albums ?? [];
+                        if (!current.includes(value)) onUpdateProject({ unlockRequirements: { ...(project.unlockRequirements ?? { albums: [], tracks: [] }), albums: [...current, value] } });
+                        event.currentTarget.value = '';
+                      }}
+                      className={`${inputBase} ${theme.input}`}
+                    />
+                  </div>
+                  {((project.unlockRequirements?.albums?.length ?? 0) + (project.unlockRequirements?.tracks?.length ?? 0)) > 0 && (
+                    <p className="text-[7px] font-bold uppercase tracking-widest text-cyan-200/60">
+                      {project.unlockRequirements?.albums?.length ?? 0} álbum(es) · {project.unlockRequirements?.tracks?.length ?? 0} track(s) seleccionados
+                    </p>
+                  )}
+                  <p className="text-[7px] leading-relaxed text-rose-300/70">
+                    Inconsistencia grave: el guardado se bloquea si este track forma un ciclo de dependencias con álbumes u otros tracks.
+                  </p>
+                </div>
+              )}
+              <div className="space-y-2 rounded-lg border border-white/10 bg-black/20 p-2.5">
+                <p className="inline-flex items-center gap-1.5 text-[7px] font-black uppercase tracking-widest text-white/55"><EditorIcon name="sparkles" size={10} /> Desbloqueo por instrucción</p>
+                <label className="flex items-center justify-between gap-2 text-[8px] font-bold uppercase tracking-widest text-white/55">
+                  <span>Requiere cuenta Premium</span>
+                  <input
+                    type="checkbox"
+                    checked={project.unlockByInstruction?.requirePremium === true}
+                    onChange={(event) => onUpdateProject({ unlockByInstruction: { ...(project.unlockByInstruction ?? {}), requirePremium: event.target.checked || undefined } })}
+                    className="h-3.5 w-3.5 accent-amber-400"
+                  />
+                </label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <label className="block text-[7px] font-black uppercase tracking-widest text-white/45">
+                    XP mínima
+                    <input
+                      type="number"
+                      min={0}
+                      value={project.unlockByInstruction?.minXp ?? ''}
+                      onChange={(event) => onUpdateProject({ unlockByInstruction: { ...(project.unlockByInstruction ?? {}), minXp: Number(event.target.value) > 0 ? Number(event.target.value) : undefined } }, 'unlock-xp')}
+                      className={`${inputBase} ${theme.input} mt-1`}
+                      placeholder="0"
+                    />
+                  </label>
+                  <label className="block text-[7px] font-black uppercase tracking-widest text-white/45">
+                    Nivel mínimo
+                    <input
+                      type="number"
+                      min={0}
+                      value={project.unlockByInstruction?.minLevel ?? ''}
+                      onChange={(event) => onUpdateProject({ unlockByInstruction: { ...(project.unlockByInstruction ?? {}), minLevel: Number(event.target.value) > 0 ? Number(event.target.value) : undefined } }, 'unlock-level')}
+                      className={`${inputBase} ${theme.input} mt-1`}
+                      placeholder="0"
+                    />
+                  </label>
+                </div>
+                <label className="block text-[7px] font-black uppercase tracking-widest text-white/45">
+                  Etiquetas de cuenta requeridas (coma)
+                  <input
+                    type="text"
+                    value={(project.unlockByInstruction?.tags ?? []).join(', ')}
+                    onChange={(event) => onUpdateProject({ unlockByInstruction: { ...(project.unlockByInstruction ?? {}), tags: event.target.value.split(',').map((tag) => tag.trim().toLowerCase()).filter(Boolean).slice(0, 30) } }, 'unlock-tags')}
+                    className={`${inputBase} ${theme.input} mt-1`}
+                    placeholder="premium, verificado"
+                  />
+                </label>
+              </div>
             </div>
 
             <div className={`space-y-3 rounded-xl border p-3 ${theme.cardSoft}`}>

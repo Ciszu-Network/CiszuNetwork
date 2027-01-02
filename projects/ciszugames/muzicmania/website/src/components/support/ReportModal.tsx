@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { useToast } from '@ciszu/ui';
+import { Icon, IconSelect, useToast } from '@ciszu/ui';
 import { createReport } from '@/lib/supportApi';
 import { FormField, inputClass } from './SupportField';
 
@@ -14,6 +14,8 @@ const REASONS = [
   { value: 'impersonation', label: 'Suplantacion de identidad' },
   { value: 'cheating', label: 'Trampas o hackeo' },
   { value: 'scam', label: 'Estafa o fraude' },
+  { value: 'copyright', label: 'Copyright' },
+  { value: 'stolen_content', label: 'Contenido robado' },
   { value: 'other', label: 'Otro motivo' },
 ];
 
@@ -116,7 +118,7 @@ export default function ReportModal({
             required
             hint="Escribe su @username exacto. Si vienes desde un perfil, ya viene rellenado."
           >
-            <input required className={inputClass} value={target} onChange={(e) => setTarget(e.target.value.replace(/^@/, ''))} placeholder="usuario" />
+            <input required className={inputClass} value={target} onChange={(e) => setTarget(e.target.value.replace(/^@/, ''))} placeholder="usuario" maxLength={80} />
           </FormField>
 
           <FormField
@@ -124,9 +126,19 @@ export default function ReportModal({
             required
             hint="Elige la categoria que mejor describe la conducta. No mezcles varios motivos en una sola denuncia."
           >
-            <select className={inputClass} value={reason} onChange={(e) => setReason(e.target.value)}>
-              {REASONS.map((item) => <option key={item.value} value={item.value} className="bg-doc-dark">{item.label}</option>)}
-            </select>
+            <IconSelect
+              value={reason}
+              options={REASONS.map((item) => ({
+                value: item.value,
+                label: item.label,
+                icon: <Icon name={item.value === 'copyright' ? 'shield' : item.value === 'stolen_content' ? 'copy' : item.value === 'cheating' ? 'target' : item.value === 'nudity' ? 'eye' : item.value === 'spam' ? 'warning' : 'flag'} size={12} />,
+              }))}
+              onChange={setReason}
+              ariaLabel="Motivo de la denuncia"
+              portal
+              className="block w-full"
+              buttonClassName="!w-full !rounded-2xl !border-white/10 !bg-black/60 !px-5 !py-3.5 !text-sm !font-bold !normal-case !tracking-normal !text-white"
+            />
           </FormField>
 
           <FormField
@@ -150,7 +162,7 @@ export default function ReportModal({
             label="Enlace de prueba"
             hint="Opcional. URL publica a una captura, replay, review o mensaje. No subas datos personales."
           >
-            <input type="url" className={inputClass} value={evidence} onChange={(e) => setEvidence(e.target.value)} placeholder="https://..." />
+            <input type="url" className={inputClass} value={evidence} onChange={(e) => setEvidence(e.target.value)} placeholder="https://..." maxLength={500} />
           </FormField>
 
           <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-white/10 bg-white/5 p-4">

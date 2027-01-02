@@ -140,6 +140,9 @@ function fingerprint(project: EditorProjectState): string {
     artist: project.artist,
     artistUserId: project.artistUserId,
     albumId: project.albumId,
+    unlockByOrder: project.unlockByOrder,
+    unlockRequirements: project.unlockRequirements,
+    unlockByInstruction: project.unlockByInstruction,
     audioUrl: project.audioUrl,
     coverUrl: project.coverUrl,
     discUrl: project.discUrl,
@@ -2572,6 +2575,28 @@ export default function LevelEditor({
   };
   const previewSkinName = getArrowSkin(prefs.previewSkin)?.name ?? 'Clásica';
   const statusLabel = project.id ? (project.status === 'published' ? 'Publicado' : 'Borrador') : 'Nuevo sin guardar';
+  const resendArtistCertificate = useCallback(async () => {
+    if (!project.id) {
+      toast('Guarda el nivel primero para emitir el certificado de artista.', 'error');
+      return;
+    }
+    if (!project.artistUserId) {
+      toast('Enlaza una cuenta de artista antes de reenviar el certificado.', 'error');
+      return;
+    }
+    try {
+      const response = await authedFetch('/api/artist-mentions', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'resend', level_id: project.id }),
+      });
+      const body = await response.json().catch(() => ({})) as { error?: string; already?: boolean };
+      if (!response.ok) throw new Error(body.error || 'No se pudo reenviar el certificado.');
+      toast(body.already ? 'El artista ya aceptó este certificado.' : 'Notificación de certificado de artista reenviada.', 'success');
+    } catch (cause) {
+      toast(cause instanceof Error ? cause.message : 'No se pudo reenviar el certificado.', 'error');
+    }
+  }, [project.artistUserId, project.id, toast]);
+
   const selectedTake = selectedTakeId ? project.recordings.find((take) => take.id === selectedTakeId) ?? null : null;
   const recordViewProject = useMemo<EditorProjectState>(() => ({
     ...project,
@@ -3452,6 +3477,7 @@ export default function LevelEditor({
                       onOpenSongLibrary={() => setSongLibraryOpen(true)}
                       onRefreshAlbums={onRefreshAlbums}
                       onManageAlbums={() => setAlbumsOpen(true)}
+                      onResendArtistCertificate={resendArtistCertificate}
                       onTabChange={setPanelTab}
                       onUpdateProject={updateProject}
                       onGenerateSkeleton={generateSkeleton}

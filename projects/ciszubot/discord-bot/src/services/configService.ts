@@ -639,6 +639,8 @@ export async function getGuildConfig(guildId: string): Promise<GuildConfig> {
     }
   } catch (error) {
     logger.warn('No se pudo leer la config del guild:', error);
+    // Error de lectura: no cachear defaults falsos (evita respuestas en es).
+    return { ...DEFAULTS, guild_id: guildId };
   }
   const cfg: GuildConfig = { ...DEFAULTS, guild_id: guildId };
   cacheSet(guildId, cfg);
@@ -658,7 +660,6 @@ export async function updateGuildConfig(
     merged.nsfw_autopost_enabled = false;
   }
   merged.nsfw_content = normalizeNsfwContent(merged.nsfw_content);
-  cacheSet(guildId, merged);
   const values = {
     guildId,
     prefix: merged.prefix,
@@ -780,7 +781,12 @@ export async function updateGuildConfig(
       });
   } catch (error) {
     logger.warn('No se pudo guardar la config del guild:', error);
+    // No dejar la caché con un valor que no se persistió: el siguiente
+    // comando debe leer la config real de la DB.
+    invalidateGuildConfig(guildId);
+    throw error;
   }
+  cacheSet(guildId, merged);
   return merged;
 }
 

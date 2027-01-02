@@ -19,6 +19,8 @@ import {
 } from '@/lib/communityAlbums';
 import { MUZIC_LEVEL_AUTHOR, complexityForDifficultyName, resolveLevelAuthor } from '@/lib/levels/levelMeta';
 
+import { validateUnlockConsistency } from '@/lib/albums/unlockServer';
+
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -28,10 +30,14 @@ const patchSchema = z.object({
   description: z.string().trim().max(500).optional(),
   visibility: z.enum(ALBUM_VISIBILITY_VALUES as [string, ...string[]]).optional(),
   cover_url: z.string().trim().max(500).optional().nullable(),
+  explicit_order: z.boolean().optional(),
+  unlock_by_order: z.boolean().optional(),
+  unlock_requirements: z.object({ albums: z.array(z.string().trim().max(120)).max(80).optional(), tracks: z.array(z.string().trim().max(120)).max(80).optional() }).optional(),
+  unlock_by_instruction: z.object({ requirePremium: z.boolean().optional(), minXp: z.number().min(0).max(100000000).optional(), minLevel: z.number().min(0).max(100000).optional(), tags: z.array(z.string().trim().max(40)).max(30).optional() }).optional(),
 });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const LEVEL_SUMMARY_COLUMNS = 'id,user_id,title,description,track_id,difficulty,bpm,chart_offset,status,archived,plays,likes,created_at,updated_at,published_at,official,official_slot,artist,album_id,audio_url,cover_url,duration_sec,source_url,license,license_url';
+const LEVEL_SUMMARY_COLUMNS = 'id,user_id,title,description,track_id,difficulty,bpm,chart_offset,status,archived,plays,likes,created_at,updated_at,published_at,official,official_slot,artist,artist_user_id,album_id,audio_url,cover_url,duration_sec,source_url,license,license_url,unlock_by_order,unlock_requirements,unlock_by_instruction';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -141,13 +147,34 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       }
       update.cover_url = cover;
     }
+    if (parsed.data.explicit_order !== undefined) update.explicit_order = parsed.data.explicit_order;
+    if (parsed.data.unlock_by_order !== undefined) update.unlock_by_order = parsed.data.unlock_by_order;
+    if (parsed.data.unlock_requirements !== undefined) {
+      update.unlock_requirements = {
+        albums: Array.from(new Set(parsed.data.unlock_requirements.albums ?? [])),
+        tracks: Array.from(new Set(parsed.data.unlock_requirements.tracks ?? [])),
+      };
+    }
+    if (parsed.data.unlock_by_instruction !== undefined) {
+      update.unlock_by_instruction = parsed.data.unlock_by_instruction;
+    }
+    if (parsed.data.unlock_by_order !== undefined || parsed.data.unlock_requirements !== undefined) {
+      const unlockCheck = await validateUnlockConsistency(admin, {
+        nodeKey: `album:${id}`,
+        requirements: update.unlock_requirements ?? album.unlock_requirements,
+        unlockByOrder: update.unlock_by_order !== undefined ? update.unlock_by_order === true : album.unlock_by_order === true,
+      });
+      if (!unlockCheck.ok) {
+        return NextResponse.json({ error: 'unlock_inconsistency', message: unlockCheck.message, cycles: unlockCheck.cycles }, { status: 409 });
+      }
+    }
     if (Object.keys(update).length <= 1) return NextResponse.json({ error: 'empty_update' }, { status: 400 });
     const { data, error } = await admin
       .schema('muzicmania')
       .from('community_albums')
       .update(update)
       .eq('id', id)
-      .select('id,user_id,name,description,cover_url,visibility,created_at,updated_at')
+      .select('id,user_id,name,description,cover_url,visibility,explicit_order,unlock_by_order,unlock_requirements,unlock_by_instruction,created_at,updated_at')
       .single();
     if (error) throw new Error(error.message);
     const updated = data as CommunityAlbumRow;

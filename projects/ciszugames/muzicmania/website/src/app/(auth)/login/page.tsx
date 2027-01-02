@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useT } from '@/hooks/useT';
 import { motion, AnimatePresence } from 'framer-motion';
 import MainLayout from '@/components/templates/MainLayout';
-import { Button, useToast, useActivityGuard, AuthBenefitsPanel, AuthSecondaryActions, CiszuIdBrand, OAuthProviders as SharedOAuthProviders, RecaptchaGate, RecoveryOneUseNotice, TwoFactorGate, RememberSessionCheckbox, getRememberPreference, setRememberEnabled, isLauncherEmbedded } from '@ciszu/ui';
+import { checkAccountDeletionGate, Button, useToast, useActivityGuard, AuthBenefitsPanel, AuthSecondaryActions, CiszuIdBrand, OAuthProviders as SharedOAuthProviders, RecaptchaGate, RecoveryOneUseNotice, TwoFactorGate, RememberSessionCheckbox, getRememberPreference, setRememberEnabled, isLauncherEmbedded } from '@ciszu/ui';
 import {
   describeDuration,
   evaluateRecoveryRequest,
@@ -153,8 +153,19 @@ export default function LoginPage() {
     let active = true;
     if (new URLSearchParams(window.location.search).get('launcher') === '1' || window.sessionStorage.getItem('ciszu_launcher') === '1') return;
     supabase.auth.getSession()
-      .then(({ data }: { data: { session?: unknown } }) => {
+      .then(async ({ data }: { data: { session?: unknown } }) => {
         if (!active || !data.session) return;
+        const gate = await checkAccountDeletionGate(supabase);
+        if (!active) return;
+        if (gate.pending && gate.token) {
+          setTwoFactor(null);
+          setRecovery({ token: gate.token, email: gate.email });
+          return;
+        }
+        if (gate.deleted) {
+          await supabase.auth.signOut().catch(() => undefined);
+          return;
+        }
         const params = new URLSearchParams(window.location.search);
         const next = params.get('next') || '';
         const target = next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/login') && !next.startsWith('/register') ? next : '/';
@@ -786,6 +797,17 @@ export default function LoginPage() {
                 }
                 try { window.localStorage.removeItem('ciszu-auth-pending'); } catch {}
                 clearOAuthTicket();
+                const deletionGate = await checkAccountDeletionGate(supabase);
+                if (deletionGate.pending && deletionGate.token) {
+                  setTwoFactor(null);
+                  setRecovery({ token: deletionGate.token, email: deletionGate.email });
+                  return;
+                }
+                if (deletionGate.deleted) {
+                  await supabase.auth.signOut().catch(() => undefined);
+                  setTwoFactor(null);
+                  return;
+                }
                 if (isLauncherLogin()) {
                   void finishLauncherFromSession();
                   return;

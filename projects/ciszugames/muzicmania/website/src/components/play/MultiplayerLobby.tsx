@@ -6,6 +6,8 @@ import { Icon, ProfileAvatar, useDebugMode, useToast } from '@ciszu/ui';
 import RoomBadgeLineup from './RoomBadgeLineup';
 import SadFaceIcon from './AlbumFallbackIcon';
 import { PromptDialog, StudioSelect, type StudioOption } from '@/components/shared/StudioControls';
+import RankedProgressModal, { RankedEmblemBadge, fetchRankedOverview, type RankedOverview } from '@/components/ranked/RankedProgressModal';
+import { RANKED_FORMATS, formatForMode } from '@/lib/ranked/rankedSystem';
 import { supabase } from '@/config/supabase';
 import { TRACKS_DATA } from '@/data/tracks';
 import { trackCover } from '@/utils/musicAssets';
@@ -35,7 +37,7 @@ function leaveRoomKeepalive(roomId: string) {
   }
 }
 
-type Mode = '1v1' | 'duo' | 'trio';
+type Mode = string;
 type SongOrigin = 'official' | 'community';
 interface SongChoice {
   kind: 'static' | 'custom';
@@ -72,6 +74,9 @@ interface Room {
   track_id: string | null;
   level_title: string | null;
   is_private?: boolean;
+  ranked?: boolean;
+  style?: string;
+  room_rules?: Record<string, unknown> | null;
   status: 'waiting' | 'playing' | 'finished';
   players: RoomPlayer[];
 }
@@ -87,11 +92,15 @@ interface ChatMessage {
   placeholder?: boolean;
 }
 
-const MODES: { id: Mode; label: string; players: number; hint: string; icon: string; accent: string }[] = [
-  { id: '1v1', label: '1 VS 1', players: 2, hint: 'Duelo directo', icon: 'target', accent: 'text-neon-cyan' },
-  { id: 'duo', label: 'DUOS 2V2', players: 4, hint: 'Dos parejas', icon: 'users', accent: 'text-neon-purple' },
-  { id: 'trio', label: 'TRÍOS 3V3', players: 6, hint: 'Dos equipos de tres', icon: 'crown', accent: 'text-neon-pink' },
-];
+const MODES: { id: Mode; label: string; players: number; hint: string; icon: string; accent: string; style: string }[] = RANKED_FORMATS.map((format) => ({
+  id: format.id,
+  label: format.label,
+  players: format.players,
+  hint: format.hint,
+  icon: format.icon,
+  accent: format.style === 'team' ? 'text-neon-purple' : format.style === 'ffa' ? 'text-amber-300' : 'text-neon-cyan',
+  style: format.style,
+}));
 
 const DIFFICULTY_LABEL: Record<string, string> = { Easy: 'Fácil', Normal: 'Normal', Hard: 'Difícil', Convert: 'Muy difícil', Expert: 'Experto', Unclassified: 'Sin clasificar' };
 
@@ -154,8 +163,10 @@ export default function MultiplayerLobby({
   onPlay,
   onBack,
   onStageLoader,
+  initialRoomId = null,
 }: {
   userId: string | null;
+  initialRoomId?: string | null;
   onPlay: (payload: { level?: CustomLevelDetail; trackId?: string; roomId: string }) => boolean;
   onBack: () => void;
   onStageLoader?: <T>(title: string, subtitle: string, task: () => Promise<T>, accent?: string, variant?: 'stage' | 'mode' | 'room' | 'game' | 'results') => Promise<T>;
@@ -166,6 +177,11 @@ export default function MultiplayerLobby({
   const [rooms, setRooms] = useState<Room[]>([]);
   const [room, setRoom] = useState<Room | null>(null);
   const [mode, setMode] = useState<Mode>('1v1');
+  const [queueType, setQueueType] = useState<'casual' | 'ranked'>('casual');
+  const [rankedOpen, setRankedOpen] = useState(false);
+  const [rankedOverview, setRankedOverview] = useState<RankedOverview | null>(null);
+  const [autoMatching, setAutoMatching] = useState(false);
+  const [albumMode, setAlbumMode] = useState(false);
   const [songs, setSongs] = useState<SongChoice[]>([]);
   const [songsLoading, setSongsLoading] = useState(true);
   const [selected, setSelected] = useState<SongChoice | null>(null);
@@ -211,6 +227,13 @@ export default function MultiplayerLobby({
     ];
   }, [debug.features.placeholders]);
 
+  useEffect(() => {
+    if (!userId) { setRankedOverview(null); return; }
+    let alive = true;
+    fetchRankedOverview().then((data) => { if (alive) setRankedOverview(data); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [userId]);
+
   const loadRooms = useCallback(async () => {
     if (!userId) return;
     try {
@@ -229,6 +252,18 @@ export default function MultiplayerLobby({
     const data = (await response.json().catch(() => ({}))) as { room?: Room };
     return { ok: true, status: response.status, room: data.room ?? null };
   }, []);
+
+  useEffect(() => {
+    if (!initialRoomId || !userId) return;
+    let alive = true;
+    void (async () => {
+      const result = await loadRoom(initialRoomId);
+      if (!alive) return;
+      if (result.room) setRoom(result.room);
+      setLoading(false);
+    })();
+    return () => { alive = false; };
+  }, [initialRoomId, userId, loadRoom]);
 
   useEffect(() => {
     if (!userId) { setLoading(false); return; }
@@ -485,9 +520,20 @@ export default function MultiplayerLobby({
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length, globalMessages.length, chatTab]);
 
-  const createRoom = async () => {
+  const createRoom = async (songOverride?: SongChoice) => {
     if (!userId) { setError('Inicia sesión para jugar online.'); return; }
-    if (!selected) { setError('Selecciona una canción.'); return; }
+    const song = songOverride ?? selected;
+    if (!song) { setError('Selecciona una canción.'); return; }
+    if (queueType === 'ranked' && rankedOverview?.sanction?.blocked) {
+      setError(rankedOverview.sanction.permanent ? 'Estás baneado permanentemente del modo ranked.' : `Ranked bloqueado: ${rankedOverview.sanction.reason || 'sanción activa'}.`);
+      return;
+    }
+    const albumName = song.album?.trim() || UNDECLARED_ALBUM;
+    const albumSongs = [song, ...songs.filter((entry) => songKey(entry) !== songKey(song) && (entry.album?.trim() || UNDECLARED_ALBUM) === albumName)];
+    if (albumMode && albumSongs.length < 2) {
+      setError('El modo álbum necesita al menos 2 canciones del mismo álbum. Repetición y tracks no únicos están bloqueados en multijugador.');
+      return;
+    }
     setBusy(true);
     setError('');
     const task = async () => {
@@ -497,9 +543,27 @@ export default function MultiplayerLobby({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             mode,
+            ranked: queueType === 'ranked',
+            rules: {
+              queue: queueType,
+              ...(albumMode ? {
+                album_mode: true,
+                album: {
+                  name: albumName,
+                  index: 0,
+                  tracks: albumSongs.map((entry) => ({
+                    kind: entry.kind,
+                    ...(entry.kind === 'static' ? { trackId: entry.trackId } : { id: entry.id }),
+                    title: entry.title,
+                    cover: entry.cover ?? null,
+                  })),
+                  votes: { [userId]: true },
+                },
+              } : {}),
+            },
             is_private: roomPrivacy === 'private',
             ...(roomPrivacy === 'private' && privateCode ? { code: privateCode } : {}),
-            ...(selected.kind === 'static' ? { track_id: selected.trackId, level_title: selected.title } : { level_id: selected.id, level_title: selected.title }),
+            ...(song.kind === 'static' ? { track_id: song.trackId, level_title: song.title } : { level_id: song.id, level_title: song.title }),
           }),
         });
         const data = (await response.json().catch(() => ({}))) as { room?: Room; error?: string; room_id?: string; message?: string };
@@ -518,7 +582,36 @@ export default function MultiplayerLobby({
         setBusy(false);
       }
     };
-    await runStage('Creando sala', `Preparando lobby ${mode.toUpperCase()}…`, task);
+    await runStage('Creando sala', `Preparando lobby ${formatForMode(mode).label} · ${queueType === 'ranked' ? 'Ranked' : 'Casual'}…`, task);
+  };
+
+  const autoMatch = async () => {
+    if (!userId || busy || autoMatching) return;
+    setAutoMatching(true);
+    setError('');
+    try {
+      const wantedRanked = queueType === 'ranked';
+      const wantedFormat = formatForMode(mode).id;
+      const candidates = rooms.filter((item) =>
+        item.status === 'waiting'
+        && item.players.length < item.max_players
+        && Boolean(item.ranked) === wantedRanked
+        && formatForMode(item.mode).id === wantedFormat,
+      ).sort((a, b) => b.players.length - a.players.length);
+      if (candidates.length > 0) {
+        await joinWithCode(candidates[0].code);
+        return;
+      }
+      const fallbackSong = selected ?? songs[0] ?? null;
+      if (!fallbackSong) {
+        setError('No hay canciones disponibles para la partida automática.');
+        return;
+      }
+      if (!selected) setSelected(fallbackSong);
+      await createRoom(fallbackSong);
+    } finally {
+      setAutoMatching(false);
+    }
   };
 
   const joinWithCode = async (rawCode: string) => {
@@ -573,7 +666,7 @@ export default function MultiplayerLobby({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
-      const data = (await response.json().catch(() => ({}))) as { room?: Room; error?: string; closed?: boolean; left?: boolean };
+      const data = (await response.json().catch(() => ({}))) as { room?: Room; error?: string; message?: string; closed?: boolean; left?: boolean };
       if (!response.ok) {
         if (response.status === 404 || data.error === 'not_in_room' || data.error === 'not_found') {
           setRoom(null);
@@ -581,7 +674,7 @@ export default function MultiplayerLobby({
           await loadRooms();
           return;
         }
-        throw new Error(data.error ?? 'No se pudo actualizar la sala.');
+        throw new Error((data as { message?: string }).message ?? data.error ?? 'No se pudo actualizar la sala.');
       }
       if (data.closed || data.left) { setRoom(null); await loadRooms(); return; }
       if (data.room) setRoom(data.room);
@@ -626,7 +719,20 @@ export default function MultiplayerLobby({
   const isHost = room?.host_id === userId;
   const allReady = Boolean(room && room.players.length === room.max_players && room.players.every((player) => player.ready));
 
-  const modeMeta = useMemo(() => MODES.find((item) => item.id === room?.mode) ?? null, [room?.mode]);
+  const modeMeta = useMemo(() => MODES.find((item) => item.id === formatForMode(room?.mode).id) ?? null, [room?.mode]);
+  const roomFormat = useMemo(() => formatForMode(room?.mode), [room?.mode]);
+  const roomRules = (room?.room_rules && typeof room.room_rules === 'object') ? room.room_rules as Record<string, any> : {};
+  const roomAlbum = roomRules.album_mode === true && roomRules.album && typeof roomRules.album === 'object' ? roomRules.album as {
+    name?: string;
+    index?: number;
+    tracks?: Array<{ kind?: string; trackId?: string; id?: string; title?: string; cover?: string | null }>;
+    votes?: Record<string, boolean>;
+  } : null;
+  const myAlbumVote = Boolean(userId && roomAlbum?.votes?.[userId]);
+  const allAlbumVotes = Boolean(room && roomAlbum && room.players.every((player) => roomAlbum.votes?.[player.user_id] === true));
+  const selectedAlbumSongs = selected
+    ? songs.filter((entry) => (entry.album?.trim() || UNDECLARED_ALBUM) === (selected.album?.trim() || UNDECLARED_ALBUM))
+    : [];
 
   /* ── Stage de selección de canción ────────────────────────────────── */
   const albumOptions = useMemo<StudioOption[]>(() => {
@@ -848,6 +954,62 @@ export default function MultiplayerLobby({
           </p>
         </div>
 
+        <div className="mb-4 grid gap-2 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => setQueueType('casual')}
+            className={`rounded-2xl border p-3.5 text-left transition ${queueType === 'casual' ? 'border-emerald-400/55 bg-emerald-400/[0.08] shadow-[0_0_25px_-12px_rgba(52,211,153,0.8)]' : 'border-white/10 bg-black/40 hover:border-white/25'}`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2 font-header text-lg font-black uppercase italic text-white">
+                <span className="grid h-9 w-9 place-items-center rounded-xl border border-emerald-400/35 bg-emerald-400/10 text-emerald-300"><Icon name="heart" size={16} /></span>
+                Casual
+              </span>
+              {queueType === 'casual' && <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-400/15 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-emerald-200"><Icon name="check" size={9} /> Seleccionado</span>}
+            </div>
+            <p className="mt-2 text-[8px] font-bold uppercase leading-relaxed tracking-widest text-white/40">Sin puntos ranked ni emblema evolutivo. Ganar da Beatz. Ideal para jugar con amigos.</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setQueueType('ranked')}
+            className={`rounded-2xl border p-3.5 text-left transition ${queueType === 'ranked' ? 'border-fuchsia-300/60 bg-fuchsia-400/[0.08] shadow-[0_0_25px_-12px_rgba(232,121,249,0.8)]' : 'border-white/10 bg-black/40 hover:border-white/25'}`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2 font-header text-lg font-black uppercase italic text-white">
+                <span className="grid h-9 w-9 place-items-center rounded-xl border border-fuchsia-300/35 bg-fuchsia-400/10 text-fuchsia-200"><Icon name="trophy" size={16} /></span>
+                Ranked
+              </span>
+              <div className="flex items-center gap-1.5">
+                {queueType === 'ranked' && <span className="inline-flex items-center gap-1 rounded-full border border-fuchsia-300/40 bg-fuchsia-400/15 px-2 py-0.5 text-[7px] font-black uppercase tracking-widest text-fuchsia-100"><Icon name="check" size={9} /> Seleccionado</span>}
+                <button
+                  type="button"
+                  onClick={(event) => { event.stopPropagation(); setRankedOpen(true); }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[7px] font-black uppercase tracking-widest text-white/65 transition hover:text-white"
+                >
+                  <Icon name="chart-bar" size={9} /> Progreso
+                </button>
+              </div>
+            </div>
+            <p className="mt-2 text-[8px] font-bold uppercase leading-relaxed tracking-widest text-white/40">
+              Recompensa x2, resta copas al perder, reinicia por temporada y es sistema aparte. {rankedOverview?.isUnranked !== false ? 'Empiezas como Unranked.' : ''}
+            </p>
+            {rankedOverview?.sanction?.blocked && (
+              <p className="mt-2 inline-flex items-center gap-1 text-[7px] font-black uppercase tracking-widest text-rose-300"><Icon name="lock" size={9} /> Ranked bloqueado temporalmente</p>
+            )}
+            {rankedOverview && !rankedOverview.isUnranked && rankedOverview.emblem && (
+              <div className="mt-2.5">
+                <RankedEmblemBadge
+                  division={rankedOverview.emblem.division}
+                  tier={rankedOverview.emblem.tier}
+                  mode={rankedOverview.emblem.mode}
+                  unranked={false}
+                  size="sm"
+                />
+              </div>
+            )}
+          </button>
+        </div>
+
         <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
           <div className="space-y-4">
             <div className="rounded-2xl border border-white/10 bg-black/40 p-4">
@@ -896,7 +1058,8 @@ export default function MultiplayerLobby({
               ) : (
                 <div className="grid gap-2 sm:grid-cols-2">
                   {rooms.map((item) => {
-                    const itemMode = MODES.find((m) => m.id === item.mode);
+                    const itemFormat = formatForMode(item.mode);
+                    const itemMode = MODES.find((m) => m.id === itemFormat.id);
                     return (
                       <button key={item.id} type="button" disabled={busy || !userId} onClick={() => void join(item)} className="group rounded-xl border border-white/10 bg-white/[0.02] p-3 text-left transition hover:border-neon-cyan/45 hover:bg-neon-cyan/[0.05] disabled:opacity-45">
                         <div className="flex items-center justify-between gap-2">
@@ -906,6 +1069,14 @@ export default function MultiplayerLobby({
                           </span>
                           <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-black/40 px-2 py-0.5 text-[8px] font-black text-neon-cyan">
                             <Icon name="users" size={9} /> {item.players.length}/{item.max_players}
+                          </span>
+                        </div>
+                        <div className="mt-1.5 flex flex-wrap gap-1">
+                          <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[6px] font-black uppercase tracking-widest ${item.ranked ? 'border-fuchsia-300/35 bg-fuchsia-400/10 text-fuchsia-200' : 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300'}`}>
+                            <Icon name={item.ranked ? 'trophy' : 'heart'} size={8} /> {item.ranked ? 'Ranked' : 'Casual'}
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-black/35 px-2 py-0.5 text-[6px] font-black uppercase tracking-widest text-white/40">
+                            {itemFormat.style.toUpperCase()}
                           </span>
                         </div>
                         <p className="mt-1.5 flex items-center gap-1.5 truncate text-[9px] font-bold text-white/45">
@@ -932,7 +1103,7 @@ export default function MultiplayerLobby({
               <h3 className="inline-flex items-center gap-1.5 font-header text-lg font-black uppercase italic tracking-tight text-white">
                 <Icon name="add" size={15} /> Crear sala
               </h3>
-              <p className="mt-0.5 text-[8px] font-bold uppercase tracking-widest text-white/30">Elige visibilidad, modo y canción</p>
+              <p className="mt-0.5 text-[8px] font-bold uppercase tracking-widest text-white/30">Elige visibilidad, modo y canción · cola {queueType === 'ranked' ? 'Ranked' : 'Casual'}</p>
 
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <button
@@ -958,7 +1129,7 @@ export default function MultiplayerLobby({
                 </button>
               </div>
 
-              <div className="mt-3 grid gap-2">
+              <div className="mt-3 grid grid-cols-2 gap-2">
                 {MODES.map((item) => (
                   <button key={item.id} type="button" onClick={() => setMode(item.id)} className={`rounded-xl border p-2.5 text-left transition ${mode === item.id ? 'border-neon-cyan/60 bg-neon-cyan/10' : 'border-white/10 bg-white/[0.02] hover:border-white/25'}`}>
                     <span className="flex items-center gap-1.5 font-header text-sm font-black uppercase text-white">
@@ -997,12 +1168,40 @@ export default function MultiplayerLobby({
 
               <button
                 type="button"
-                disabled={busy || !userId || !selected}
+                onClick={() => setAlbumMode((value) => !value)}
+                className={`mt-3 flex w-full items-center justify-between gap-2 rounded-xl border p-2.5 text-left transition ${albumMode ? 'border-fuchsia-300/55 bg-fuchsia-400/10' : 'border-white/10 bg-white/[0.02] hover:border-white/25'}`}
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border ${albumMode ? 'border-fuchsia-300/45 bg-fuchsia-400/15 text-fuchsia-100' : 'border-white/10 bg-black/30 text-white/40'}`}><Icon name="stack" size={14} /></span>
+                  <span className="min-w-0">
+                    <span className="block text-[8px] font-black uppercase tracking-widest text-white/75">Modo álbum {albumMode ? '· activo' : ''}</span>
+                    <span className="block text-[7px] font-bold uppercase tracking-widest text-white/35">
+                      {albumMode ? `${selected ? selectedAlbumSongs.length : 0} tracks en orden · todos deben aceptar · sin repetición ni tracks no únicos` : 'Jugar todos los tracks del álbum si todos aceptan'}
+                    </span>
+                  </span>
+                </span>
+                <span className={`relative h-4 w-7 shrink-0 rounded-full border transition ${albumMode ? 'border-fuchsia-300/60 bg-fuchsia-400/60' : 'border-white/15 bg-white/10'}`}>
+                  <span className={`absolute top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full bg-white transition-all ${albumMode ? 'left-3.5' : 'left-0.5'}`} />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={busy || !userId || !selected || (queueType === 'ranked' && rankedOverview?.sanction?.blocked === true)}
                 onClick={() => void createRoom()}
                 className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-emerald-300 transition hover:bg-emerald-400/20 disabled:opacity-40"
               >
-                <Icon name={roomPrivacy === 'private' ? 'lock' : 'globe'} size={12} />
-                {busy ? 'Creando…' : roomPrivacy === 'private' ? `Crear sala privada${privateCode ? ` · ${privateCode}` : ''}` : 'Crear sala pública'}
+                <Icon name={roomPrivacy === 'private' ? 'lock' : queueType === 'ranked' ? 'trophy' : 'globe'} size={12} />
+                {busy ? 'Creando…' : `${queueType === 'ranked' ? 'Crear sala ranked' : 'Crear sala casual'} · ${formatForMode(mode).label}${roomPrivacy === 'private' ? ` privada${privateCode ? ` · ${privateCode}` : ''}` : ' pública'}`}
+              </button>
+              <button
+                type="button"
+                disabled={busy || autoMatching || !userId}
+                onClick={() => void autoMatch()}
+                title="Busca la mejor sala disponible según tu conexión y modo; si no hay, crea una"
+                className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-neon-cyan/35 bg-neon-cyan/10 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-neon-cyan transition hover:bg-neon-cyan/20 disabled:opacity-40"
+              >
+                <Icon name="bolt" size={12} /> {autoMatching ? 'Buscando mejor conexión…' : `Jugada automática · ${queueType === 'ranked' ? 'ranked' : 'casual'}`}
               </button>
               {!userId && <p className="mt-2 text-[10px] font-bold text-amber-300">Inicia sesión para crear o unirte a salas.</p>}
             </div>
@@ -1017,6 +1216,11 @@ export default function MultiplayerLobby({
           </div>
         </div>
         {error && <p className="mt-3 rounded-xl border border-red-400/25 bg-red-400/10 px-3 py-2 text-[10px] font-bold text-red-300">{error}</p>}
+        <RankedProgressModal
+          open={rankedOpen}
+          onClose={() => setRankedOpen(false)}
+          onOverviewChange={setRankedOverview}
+        />
         <PromptDialog
           open={codePromptOpen}
           title="Código de sala privada"
@@ -1059,6 +1263,9 @@ export default function MultiplayerLobby({
           >
             <Icon name="copy" size={10} /> Código {room.code} · copiar
           </button>
+          <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[8px] font-black uppercase tracking-widest ${room.ranked ? 'border-fuchsia-300/40 bg-fuchsia-400/10 text-fuchsia-200' : 'border-emerald-400/35 bg-emerald-400/10 text-emerald-300'}`}>
+            <Icon name={room.ranked ? 'trophy' : 'heart'} size={10} /> {room.ranked ? 'Ranked' : 'Casual'} · {roomFormat.style.toUpperCase()}
+          </span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-neon-cyan/30 bg-neon-cyan/10 px-3 py-1 text-[8px] font-black uppercase tracking-widest text-neon-cyan">
             <Icon name={modeMeta?.icon ?? 'gamepad'} size={10} /> {modeMeta?.label ?? ''}
           </span>
@@ -1097,8 +1304,30 @@ export default function MultiplayerLobby({
                 <span className="grid h-8 w-8 place-items-center rounded-full bg-white/5 text-[10px] font-black text-white/60">{player.profile?.display_name?.charAt(0) || player.profile?.username?.charAt(0) || '?'}</span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[10px] font-bold text-white">{player.profile?.display_name || player.profile?.username || player.user_id.slice(0, 8)}</p>
-                  <p className="text-[8px] font-black uppercase tracking-widest text-white/30">{room.mode === '1v1' ? (player.user_id === room.host_id ? 'HOST' : 'RIVAL') : `EQUIPO ${player.team + 1}`}{player.user_id === userId ? ' · TÚ' : ''}{room.status !== 'waiting' ? ` · ${Number(player.score ?? 0).toLocaleString('es-VE')} PTS` : ''}</p>
+                  <p className="text-[8px] font-black uppercase tracking-widest text-white/30">{roomFormat.id === '1v1' ? (player.user_id === room.host_id ? 'HOST' : 'RIVAL') : roomFormat.id === 'ffa3' || roomFormat.id === 'ffa4' ? 'JUGADOR' : `EQUIPO ${Number(player.team ?? 0) + 1}`}{player.user_id === userId ? ' · TÚ' : ''}{room.status !== 'waiting' ? ` · ${Number(player.score ?? 0).toLocaleString('es-VE')} PTS` : ''}</p>
                 </div>
+                {isHost && room.status === 'waiting' && roomFormat.teams.length > 1 && (
+                  <div className="flex shrink-0 items-center gap-1" title="Cambiar bando/equipo">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void action({ action: 'switch_team', target_user_id: player.user_id, team: (Number(player.team ?? 0) - 1 + roomFormat.teams.length) % roomFormat.teams.length })}
+                      className="grid h-6 w-6 place-items-center rounded-md border border-white/10 bg-white/5 text-white/55 hover:text-white disabled:opacity-35"
+                      aria-label="Mover a equipo anterior"
+                    >
+                      <Icon name="chevronRight" size={10} className="rotate-180" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void action({ action: 'switch_team', target_user_id: player.user_id, team: (Number(player.team ?? 0) + 1) % roomFormat.teams.length })}
+                      className="grid h-6 w-6 place-items-center rounded-md border border-white/10 bg-white/5 text-white/55 hover:text-white disabled:opacity-35"
+                      aria-label="Mover a equipo siguiente"
+                    >
+                      <Icon name="chevronRight" size={10} />
+                    </button>
+                  </div>
+                )}
                 <span className={`inline-flex items-center gap-1 text-[8px] font-black uppercase tracking-widest ${player.ready ? 'text-emerald-300' : 'text-white/25'}`}>
                   <Icon name={player.ready ? 'check' : 'clock'} size={9} /> {player.ready ? 'LISTO' : 'ESPERA'}
                 </span>
@@ -1109,6 +1338,47 @@ export default function MultiplayerLobby({
             ))}
           </div>
 
+          {roomAlbum && (
+            <div className="mt-4 rounded-2xl border border-fuchsia-300/30 bg-fuchsia-500/[0.05] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="inline-flex items-center gap-1.5 text-[8px] font-black uppercase tracking-[0.25em] text-fuchsia-200"><Icon name="stack" size={11} /> Modo álbum · {roomAlbum.name || 'Álbum'}</p>
+                  <p className="mt-0.5 text-[7px] font-bold uppercase tracking-widest text-white/35">
+                    Track {Math.min((roomAlbum.tracks?.length ?? 1), Number(roomAlbum.index ?? 0) + 1)} de {roomAlbum.tracks?.length ?? 1} · orden único, sin repetición ni ventajas
+                  </p>
+                </div>
+                {room.status === 'waiting' && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void action({ action: 'album_vote', accept: !myAlbumVote })}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[8px] font-black uppercase tracking-widest transition disabled:opacity-40 ${myAlbumVote ? 'border-emerald-400/40 bg-emerald-400/10 text-emerald-200' : 'border-fuchsia-300/45 bg-fuchsia-400/10 text-fuchsia-100 hover:bg-fuchsia-400/20'}`}
+                  >
+                    <Icon name={myAlbumVote ? 'check' : 'lock'} size={11} /> {myAlbumVote ? 'Álbum aceptado' : 'Aceptar modo álbum'}
+                  </button>
+                )}
+              </div>
+              <div className="mt-2.5 max-h-40 space-y-1 overflow-y-auto pr-1 custom-scrollbar">
+                {(roomAlbum.tracks ?? []).map((track, index) => {
+                  const active = index === Number(roomAlbum.index ?? 0);
+                  return (
+                    <div key={`${track.kind}:${track.trackId ?? track.id ?? index}`} className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 ${active ? 'border-fuchsia-300/45 bg-fuchsia-400/10' : index < Number(roomAlbum.index ?? 0) ? 'border-white/5 bg-white/[0.02] opacity-50' : 'border-white/5 bg-black/30'}`}>
+                      <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md border border-white/10 bg-black/40 text-[7px] font-black text-white/50">{index + 1}</span>
+                      <span className="min-w-0 flex-1 truncate text-[8px] font-bold uppercase tracking-wider text-white/70">{track.title || 'Track'}</span>
+                      {active && <span className="shrink-0 rounded-full border border-fuchsia-300/30 bg-fuchsia-400/10 px-1.5 py-0.5 text-[6px] font-black uppercase tracking-widest text-fuchsia-200">Actual</span>}
+                    </div>
+                  );
+                })}
+              </div>
+              {room.status === 'waiting' && (
+                <p className={`mt-2 text-[7px] font-black uppercase tracking-widest ${allAlbumVotes ? 'text-emerald-300' : 'text-amber-200/80'}`}>
+                  <Icon name={allAlbumVotes ? 'shield' : 'lock'} size={9} className="mr-1 inline" />
+                  {allAlbumVotes ? 'Todos aceptaron el modo álbum.' : `Falta que acepten el modo álbum (${room.players.filter((player) => roomAlbum.votes?.[player.user_id] === true).length}/${room.players.length}).`}
+                </p>
+              )}
+            </div>
+          )}
+
           <div className="mt-4 flex flex-wrap items-center gap-2">
             {me && room.status === 'waiting' && (
               <button type="button" disabled={busy} onClick={() => void action({ action: 'ready', ready: !me.ready })} className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-[9px] font-black uppercase tracking-widest ${me.ready ? 'border-amber-400/40 bg-amber-400/10 text-amber-300' : 'border-emerald-400/40 bg-emerald-400/10 text-emerald-300'}`}>
@@ -1116,8 +1386,8 @@ export default function MultiplayerLobby({
               </button>
             )}
             {isHost && room.status === 'waiting' && (
-              <button type="button" disabled={busy || !allReady} onClick={() => void action({ action: 'start' })} className="inline-flex items-center gap-1.5 rounded-xl border border-neon-cyan/40 bg-neon-cyan/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-neon-cyan disabled:opacity-35">
-                <Icon name="play" size={12} /> Iniciar partida {allReady ? '' : `(${room.players.filter((p) => p.ready).length}/${room.max_players} listos)`}
+              <button type="button" disabled={busy || !allReady || (Boolean(roomAlbum) && !allAlbumVotes)} onClick={() => void action({ action: 'start' })} className="inline-flex items-center gap-1.5 rounded-xl border border-neon-cyan/40 bg-neon-cyan/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-neon-cyan disabled:opacity-35">
+                <Icon name="play" size={12} /> Iniciar partida {!allReady ? `(${room.players.filter((p) => p.ready).length}/${room.max_players} listos)` : Boolean(roomAlbum) && !allAlbumVotes ? '(falta aceptar álbum)' : ''}
               </button>
             )}
             {room.status === 'playing' && <span className="inline-flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-emerald-300"><Icon name="play" size={11} /> {starting || startedRef.current !== room.id ? 'Iniciando partida…' : 'Partida en curso…'}</span>}
@@ -1258,6 +1528,7 @@ export default function MultiplayerLobby({
           </div>
         </div>
       </div>
+      <RankedProgressModal open={rankedOpen} onClose={() => setRankedOpen(false)} onOverviewChange={setRankedOverview} />
     </div>
   );
 }

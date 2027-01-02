@@ -14,6 +14,7 @@ export default defineConfig({
     env: {
       ASSETS: bindings.assets(),
       HYPERDRIVE: bindings.hyperdrive({ id: "1588d7ef946646a5811650ff1174ec34" }),
+      CISZU_PROFILE_PASSWORD: bindings.secret(),
       GA4_MEASUREMENT_PROTOCOL_SECRET_CISZU: bindings.secret(),
       GITHUB_OAUTH_CLIENT_ID: bindings.secret(),
       GITHUB_OAUTH_CLIENT_SECRET: bindings.secret(),

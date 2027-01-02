@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { Icon } from '@ciszu/ui';
 
 export const inputClass =
   'w-full rounded-2xl border border-white/10 bg-black/60 px-5 py-3.5 text-sm font-bold text-white outline-none transition-all placeholder:text-gray-700 focus:border-neon-cyan/50';
@@ -31,13 +32,20 @@ export function FieldLabel({
   children,
   required = false,
   hint,
+  icon,
 }: {
   children: React.ReactNode;
   required?: boolean;
   hint?: string;
+  icon?: string;
 }) {
   return (
-    <label className="ml-2 flex items-center text-[9px] font-black uppercase tracking-widest text-gray-500">
+    <label className="ml-2 flex items-center text-[9px] font-black uppercase tracking-widest text-gray-400">
+      {icon && (
+        <span className="mr-1.5 inline-flex h-5 w-5 items-center justify-center rounded-md border border-white/10 bg-white/[0.04] text-neon-cyan">
+          <Icon name={icon} size={11} />
+        </span>
+      )}
       <span>{children}</span>
       {required && <RequiredMark />}
       {hint && <Hint text={hint} />}
@@ -51,16 +59,18 @@ export function FormField({
   hint,
   children,
   className = '',
+  icon,
 }: {
   label: string;
   required?: boolean;
   hint?: string;
   children: React.ReactNode;
   className?: string;
+  icon?: string;
 }) {
   return (
     <div className={`space-y-2 ${className}`}>
-      <FieldLabel required={required} hint={hint}>{label}</FieldLabel>
+      <FieldLabel required={required} hint={hint} icon={icon}>{label}</FieldLabel>
       {children}
     </div>
   );

@@ -24,6 +24,7 @@ import type {
   SpeedKeyframe,
 } from '@/types/level';
 import { scanEditorContent, type PolicyScanResult } from '@/lib/contentPolicy';
+import { normalizeUnlockInstruction, normalizeUnlockRequirements, type UnlockInstruction, type UnlockRequirements } from '@/lib/albums/albumMode';
 
 export type ChartComplexityId = 'easy' | 'normal' | 'hard' | 'expert';
 export type EditorSnapshot = Omit<EditorProjectState, 'status' | 'publishedAt' | 'updatedAt'>;
@@ -65,6 +66,9 @@ export interface CustomLevelSummary {
   source_url?: string | null;
   license?: string | null;
   license_url?: string | null;
+  unlock_by_order?: boolean | null;
+  unlock_requirements?: UnlockRequirements | null;
+  unlock_by_instruction?: UnlockInstruction | null;
   album?: {
     id: string;
     name: string;
@@ -123,6 +127,9 @@ export interface EditorProjectState {
   /** Perfil real enlazado como artista/autor del track (null = autor genérico). */
   artistUserId: string | null;
   albumId: string | null;
+  unlockByOrder: boolean;
+  unlockRequirements: UnlockRequirements;
+  unlockByInstruction: UnlockInstruction;
   audioUrl: string;
   coverUrl: string;
   discUrl: string;
@@ -675,6 +682,9 @@ export function createEmptyProject(track: Track | undefined): EditorProjectState
     artistLocked: Boolean(track),
     artistUserId: null,
     albumId: null,
+    unlockByOrder: false,
+    unlockRequirements: { albums: [], tracks: [] },
+    unlockByInstruction: {},
     audioUrl: '',
     coverUrl: '',
     discUrl: '',
@@ -839,6 +849,9 @@ export function projectFromLevelDetail(level: CustomLevelDetail, tracks: Track[]
     artistLocked: !level.audio_url || Boolean(meta.artistLocked),
     artistUserId: level.audio_url ? (level.artist_user_id ?? null) : null,
     albumId: level.album_id ?? level.album?.id ?? null,
+    unlockByOrder: level.unlock_by_order === true,
+    unlockRequirements: normalizeUnlockRequirements(level.unlock_requirements),
+    unlockByInstruction: normalizeUnlockInstruction(level.unlock_by_instruction),
     audioUrl: level.audio_url || '',
     coverUrl: level.cover_url || '',
     discUrl: level.disc_url || '',
@@ -1143,6 +1156,9 @@ export function exportProjectFile(project: EditorProjectState, tracks: Track[]):
     artist_user_id: project.artistUserId,
     artist_locked: project.artistLocked,
     album_id: project.albumId,
+    unlock_by_order: project.unlockByOrder,
+    unlock_requirements: project.unlockRequirements,
+    unlock_by_instruction: project.unlockByInstruction,
     audio_url: project.audioUrl || null,
     cover_url: project.coverUrl || null,
     disc_url: project.discUrl || null,
@@ -1287,6 +1303,9 @@ export function parseProjectFile(text: string, tracks: Track[]): ImportedProject
       return value === true;
     })(),
     albumId: null,
+    unlockByOrder: raw.unlock_by_order === true || source.unlock_by_order === true,
+    unlockRequirements: normalizeUnlockRequirements(raw.unlock_requirements ?? source.unlock_requirements),
+    unlockByInstruction: normalizeUnlockInstruction(raw.unlock_by_instruction ?? source.unlock_by_instruction),
     audioUrl: String(raw.audio_url ?? source.audio_url ?? ''),
     coverUrl: String(raw.cover_url ?? source.cover_url ?? ''),
     discUrl: String(raw.disc_url ?? source.disc_url ?? ''),
@@ -1326,6 +1345,9 @@ export function buildLevelPayload(project: EditorProjectState, publish: boolean)
     artist,
     artist_user_id: audioUrl ? (project.artistUserId || null) : null,
     album_id: project.albumId || null,
+    unlock_by_order: project.unlockByOrder === true,
+    unlock_requirements: normalizeUnlockRequirements(project.unlockRequirements),
+    unlock_by_instruction: normalizeUnlockInstruction(project.unlockByInstruction),
     audio_url: audioUrl,
     cover_url: project.coverUrl.trim() || null,
     disc_url: project.discUrl.trim() || null,
@@ -1362,6 +1384,9 @@ export function buildDraftDetail(project: EditorProjectState, tracks: Track[], u
     artist: project.audioUrl ? project.artist : 'MuzicMania',
     artist_user_id: project.audioUrl ? (project.artistUserId || null) : null,
     album_id: project.albumId,
+    unlock_by_order: project.unlockByOrder === true,
+    unlock_requirements: project.unlockRequirements,
+    unlock_by_instruction: project.unlockByInstruction,
     audio_url: project.audioUrl || null,
     cover_url: project.coverUrl || null,
     disc_url: project.discUrl || null,

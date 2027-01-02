@@ -114,6 +114,8 @@ export { default as ScrollNavButton } from './ScrollNavButton';
 export type { ScrollNavButtonProps } from './ScrollNavButton';
 export { default as FlagIcon, CURRENCY_FLAG, currencyFlag } from './FlagIcon';
 export { IconSelect } from './IconSelect';
+export { DeviceIcon, detectDeviceKind } from './DeviceIcon';
+export type { DeviceKind } from './DeviceIcon';
 export type { IconSelectOption, IconSelectProps } from './IconSelect';
 export { default as SocialIcon, SOCIAL_COLORS, socialInk } from './SocialIcon';
 export type { SocialPlatform } from './SocialIcon';
@@ -270,6 +272,8 @@ export { default as RememberSessionCheckbox } from './auth/RememberSessionCheckb
 export type { RememberSessionCheckboxProps } from './auth/RememberSessionCheckbox';
 // Aviso de sanciones activas (ban/mute) para la cuenta afectada
 export { default as SanctionNotice } from './auth/SanctionNotice';
+export { checkAccountDeletionGate } from './auth/accountDeletionGate';
+export type { AccountDeletionGateResult, AccountDeletionGateSupabase } from './auth/accountDeletionGate';
 export type { SanctionNoticeProps, SanctionNoticeSupabase } from './auth/SanctionNotice';
 // Configuración de cuenta compartida: dashboard moderno con sidebar + secciones
 export { default as AccountSettingsPanel, default as SettingsDashboard } from './auth/SettingsDashboard';
@@ -382,6 +386,8 @@ export type { SecretBounceOverlayProps } from './promo/SecretBounceOverlay';
 export { PromoCreatorCodeBox } from './promo/PromoCreatorCodeBox';
 export type { PromoCreatorCodeBoxProps } from './promo/PromoCreatorCodeBox';
 export { CreatorCodeRequestCard } from './promo/CreatorCodeRequestCard';
+export { SupportTicketForm } from './SupportTicketForm';
+export type { SupportTicketFormProps } from './SupportTicketForm';
 export type { CreatorCodeRequestCardProps } from './promo/CreatorCodeRequestCard';
 export { PromoStaffPanel } from './promo/PromoStaffPanel';
 export type { PromoStaffPanelProps } from './promo/PromoStaffPanel';

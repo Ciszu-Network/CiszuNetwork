@@ -140,8 +140,8 @@ const FAQS: InfoFaqItem[] = [
   {
     category: 'cuenta',
     q: '¿Puedo eliminar mi cuenta y mis datos?',
-    a: 'Sí. Puedes solicitar la eliminación desde la página de Soporte o escribiendo al correo oficial. Se borran los datos asociados a tu CISZU ID, salvo los que la ley obligue a conservar.',
-    tags: 'eliminar cuenta borrar datos privacidad derecho',
+    a: 'Sí. Desde Configuración de cuenta → Danger Zone puedes solicitar la eliminación con tu contraseña, username repetido y confirmación final. La cuenta pasa a suspensión de 15 días: se desindexa y se anonimiza públicamente como «Deleted Account», pero los datos se conservan. Dentro de esos 15 días puedes recuperarla al iniciar sesión (no podrás eliminarla de nuevo en 30 días). Pasado el plazo se eliminan contraseñas y validación: el UUID y el correo quedan vinculados para siempre, y al registrarte con ese correo verás un aviso de cuenta eliminada.',
+    tags: 'eliminar cuenta borrar datos privacidad derecho deleted account 15 dias recuperar',
   },
   {
     category: 'proyectos',
@@ -222,10 +222,34 @@ const FAQS: InfoFaqItem[] = [
     tags: 'cookies consentimiento analitica anuncios privacidad',
   },
   {
+    category: 'cuenta',
+    q: '¿Cómo funciona la recuperación de una cuenta eliminada?',
+    a: 'Durante los 15 días de suspensión, al iniciar sesión se detecta la eliminación y se bloquea el acceso hasta que aceptes recuperar la cuenta (quedarás 30 días sin poder eliminarla) o rechaces (se cierra la sesión). Si aceptas, se restauran tu nombre, usuario, avatar, bio, redes y ajustes que estaban respaldados.',
+    tags: 'recuperar cuenta eliminada suspension 15 dias 30 dias recovery',
+  },
+  {
+    category: 'cuenta',
+    q: '¿Qué pasa si registro de nuevo con el correo de una cuenta eliminada?',
+    a: 'Si ya pasaron los 15 días, el registro reutiliza el mismo UUID vinculado a ese correo y te muestra un disclaimer de que el correo perteneció a una cuenta eliminada. El contenido previo se conserva; las sanciones (baneos, mutes, IP) siguen vinculadas al UUID y a la IP, así que no se pueden saltar creando otra cuenta.',
+    tags: 're-registro correo eliminado uuid disclaimer sanciones ban ip',
+  },
+  {
+    category: 'cuenta',
+    q: '¿Cómo funcionan baneos, mutes y apelaciones?',
+    a: 'Ban y mute son sanciones con motivo, fecha, autor y vigencia. Al iniciar sesión verás un modal con esos datos (los bans activos llevan al perfil para mostrar el aviso). Las sanciones permanecen ligadas al UUID y a la IP; puedes apelar desde la página de Apelaciones o Soporte.',
+    tags: 'ban baneo mute sancion apelacion modal motivo fecha vigencia',
+  },
+  {
+    category: 'cuenta',
+    q: '¿Puedo cerrar sesiones remotas?',
+    a: 'Sí, el personal con rango (moderador, admin u owner) puede revocar todas las sesiones de un usuario desde el panel de staff/debug o la devcon. La jerarquía se valida en servidor: un mod no puede cerrar la sesión de un admin, y las cuentas bot/owner solo las toca el owner.',
+    tags: 'cerrar sesiones remotas revocar logout staff jerarquia rango',
+  },
+  {
     category: 'soporte',
     q: '¿Cómo reporto un error o pido soporte?',
-    a: 'Abre una incidencia desde la página de Soporte con la página afectada, el navegador y los pasos para reproducirlo. También puedes usar el formulario de Feedback o el correo oficial.',
-    tags: 'soporte error bug incidencia reporte ayuda',
+    a: 'Abre un ticket desde Soporte (con seguimiento y respuesta por email), envía Feedback desde su formulario o escríbenos desde Contacto. Todos los formularios envían al correo oficial, guardan el ticket en base de datos y te dan una referencia de seguimiento. Incluye página, navegador, dispositivo y pasos para reproducir el problema.',
+    tags: 'soporte error bug incidencia reporte ayuda ticket feedback contacto email',
   },
   {
     category: 'soporte',

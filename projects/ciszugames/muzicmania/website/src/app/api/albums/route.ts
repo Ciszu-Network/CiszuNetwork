@@ -17,6 +17,8 @@ import {
   type CommunityAlbumRow,
 } from '@/lib/communityAlbums';
 
+import { validateUnlockConsistency } from '@/lib/albums/unlockServer';
+
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -26,6 +28,10 @@ const createSchema = z.object({
   description: z.string().trim().max(500).optional(),
   visibility: z.enum(ALBUM_VISIBILITY_VALUES as [string, ...string[]]).default('closed_public'),
   cover_url: z.string().trim().max(500).optional().nullable(),
+  explicit_order: z.boolean().optional(),
+  unlock_by_order: z.boolean().optional(),
+  unlock_requirements: z.object({ albums: z.array(z.string().trim().max(120)).max(80).optional(), tracks: z.array(z.string().trim().max(120)).max(80).optional() }).optional(),
+  unlock_by_instruction: z.object({ requirePremium: z.boolean().optional(), minXp: z.number().min(0).max(100000000).optional(), minLevel: z.number().min(0).max(100000).optional(), tags: z.array(z.string().trim().max(40)).max(30).optional() }).optional(),
 });
 
 export async function GET(req: NextRequest) {
@@ -44,7 +50,7 @@ export async function GET(req: NextRequest) {
     let query = admin
       .schema('muzicmania')
       .from('community_albums')
-      .select('id,user_id,name,description,cover_url,visibility,created_at,updated_at');
+      .select('id,user_id,name,description,cover_url,visibility,explicit_order,unlock_by_order,unlock_requirements,unlock_by_instruction,created_at,updated_at');
     if (mine) {
       const { data: memberships } = await admin
         .schema('muzicmania')
@@ -157,17 +163,31 @@ export async function POST(req: NextRequest) {
       .eq('user_id', user.userId)
       .limit(100);
     if ((existing ?? []).length >= 100) return NextResponse.json({ error: 'album_limit_reached' }, { status: 409 });
+    const provisionalId = crypto.randomUUID();
+    const unlockCheck = await validateUnlockConsistency(admin, {
+      nodeKey: `album:${provisionalId}`,
+      requirements: parsed.data.unlock_requirements,
+      unlockByOrder: parsed.data.unlock_by_order === true,
+    });
+    if (!unlockCheck.ok) {
+      return NextResponse.json({ error: 'unlock_inconsistency', message: unlockCheck.message, cycles: unlockCheck.cycles }, { status: 409 });
+    }
     const { data, error } = await admin
       .schema('muzicmania')
       .from('community_albums')
       .insert({
+        id: provisionalId,
         user_id: user.userId,
         name: parsed.data.name,
         description: parsed.data.description ?? '',
         visibility: parsed.data.visibility,
         cover_url: coverUrl,
+        explicit_order: parsed.data.explicit_order === true,
+        unlock_by_order: parsed.data.unlock_by_order === true,
+        unlock_requirements: parsed.data.unlock_requirements ?? { albums: [], tracks: [] },
+        unlock_by_instruction: parsed.data.unlock_by_instruction ?? {},
       })
-      .select('id,user_id,name,description,cover_url,visibility,created_at,updated_at')
+      .select('id,user_id,name,description,cover_url,visibility,explicit_order,unlock_by_order,unlock_requirements,unlock_by_instruction,created_at,updated_at')
       .single();
     if (error) throw new Error(error.message);
     const album = data as CommunityAlbumRow;

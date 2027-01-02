@@ -1,5 +1,6 @@
 import { SlashCommandBuilder } from 'discord.js';
 import type { BotCommand } from '../types/command';
+import { langOf, tr } from '../services/i18n';
 
 const command: BotCommand = {
   name: 'directsay',
@@ -16,8 +17,9 @@ const command: BotCommand = {
     ),
 
   async execute(message, args) {
+    const L = await langOf(message);
     if (args.length === 0) {
-      return message.reply('❌ Debes proporcionar un mensaje para que el bot lo repita.');
+      return message.reply(tr(L, '❌ Debes proporcionar un mensaje para que el bot lo repita.', '❌ You must provide a message for the bot to repeat.'));
     }
     return message.reply(args.join(' '));
   },

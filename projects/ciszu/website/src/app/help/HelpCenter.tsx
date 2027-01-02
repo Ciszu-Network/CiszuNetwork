@@ -469,6 +469,52 @@ const CARDS: InfoHelpCard[] = [
     tags: 'licencia términos legal copyright marca código uso comercial',
     cta: { label: 'Ver licencia', href: '/license' },
   },
+  {
+    title: 'Eliminar y recuperar tu cuenta',
+    category: 'cuenta',
+    icon: 'shield',
+    summary: 'Suspensión de 15 días, anonimización pública y recuperación con 30 días de bloqueo.',
+    detail:
+      'La eliminación desde Danger Zone no borra los datos de inmediato: la cuenta pasa a suspensión de 15 días, se desindexa y se muestra como Deleted Account. Si inicias sesión dentro del plazo, el sistema te pide confirmar la recuperación (después no podrás eliminarla en 30 días). Pasados los 15 días se invalidan las credenciales y el correo queda vinculado al UUID para siempre.',
+    steps: [
+      'Entra en Configuración de cuenta → Danger Zone.',
+      'Escribe tu contraseña, tu username exacto dos veces y ELIMINAR.',
+      'Confirma la advertencia final para iniciar la suspensión de 15 días.',
+      'Si cambias de opinión, inicia sesión antes de 15 días y acepta recuperar la cuenta.',
+    ],
+    tags: 'eliminar cuenta danger zone borrar recuperar suspension 15 dias deleted account uuid',
+    cta: { label: 'Configuración de cuenta', href: '/profile' },
+  },
+  {
+    title: 'Baneos, mutes y apelaciones',
+    category: 'soporte',
+    icon: 'shield',
+    summary: 'Cómo se aplican las sanciones, qué modal verás y cómo apelar.',
+    detail:
+      'Las sanciones de moderación incluyen motivo, fecha, autor y vigencia, y quedan enlazadas a tu UUID (y a la IP). Al entrar con una cuenta sancionada aparece un modal explicando el caso; los bans activos redirigen al perfil. Las sanciones y baneos sobreviven aunque elimines y vuelvas a crear la cuenta.',
+    steps: [
+      'Revisa el modal con motivo, fecha, autor y vigencia.',
+      'Consulta el estado completo en Configuración → Estado de la cuenta.',
+      'Si crees que es un error, envía una apelación desde /appeal o Soporte.',
+    ],
+    tags: 'ban mute sancion warning apelacion appeal modal motivo fecha autor',
+    cta: { label: 'Apelar una sanción', href: '/appeal' },
+  },
+  {
+    title: 'Soporte, contacto y feedback',
+    category: 'soporte',
+    icon: 'support',
+    summary: 'Tickets con seguimiento, formulario de contacto y feedback reales por email.',
+    detail:
+      'Soporte abre un ticket en base de datos, te envía una referencia y notifica al equipo por correo; puedes seguir el hilo y recibir avisos por email. Contacto y Feedback usan el mismo pipeline real con validaciones, país, dispositivo y referencia.',
+    steps: [
+      'Elige Soporte para incidencias con seguimiento (sesión iniciada).',
+      'Usa Contacto o Feedback si no tienes cuenta o quieres sugerencias.',
+      'Guarda la referencia del ticket para consultar respuestas.',
+    ],
+    tags: 'soporte contacto feedback ticket email referencia seguimiento',
+    cta: { label: 'Abrir soporte', href: '/support' },
+  },
 ];
 
 export default function HelpCenter({ theme }: { theme: InfoTheme }) {

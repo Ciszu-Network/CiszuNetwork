@@ -22,6 +22,7 @@ import {
   TwoFactorGate,
   RememberSessionCheckbox,
   Icon,
+  checkAccountDeletionGate,
 } from '@ciszu/ui';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import {
@@ -127,8 +128,20 @@ export default function LoginPage() {
     let active = true;
     
     supabase.auth.getSession()
-      .then(({ data }) => {
+      .then(async ({ data }) => {
         if (!active || !data.session) return;
+        const gate = await checkAccountDeletionGate(supabase);
+        if (!active) return;
+        if (gate.pending && gate.token) {
+          setTwoFactor(null);
+          setRecovery({ token: gate.token, email: gate.email });
+          return;
+        }
+        if (gate.deleted) {
+          await supabase.auth.signOut().catch(() => undefined);
+          setError('Esta cuenta fue eliminada y ya no está disponible.');
+          return;
+        }
         const params = new URLSearchParams(window.location.search);
         const next = params.get('next') || '';
         const target = next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/login') && !next.startsWith('/register') ? next : '/dashboard';
@@ -502,7 +515,21 @@ export default function LoginPage() {
                     setTwoFactor(null);
                     return;
                   }
-                } try { window.localStorage.removeItem('ciszu-auth-pending'); } catch {} router.replace(nextPath); }}
+                }
+                try { window.localStorage.removeItem('ciszu-auth-pending'); } catch {}
+                const deletionGate = await checkAccountDeletionGate(supabase);
+                if (deletionGate.pending && deletionGate.token) {
+                  setTwoFactor(null);
+                  setRecovery({ token: deletionGate.token, email: deletionGate.email });
+                  return;
+                }
+                if (deletionGate.deleted) {
+                  await supabase.auth.signOut().catch(() => undefined);
+                  setTwoFactor(null);
+                  setError('Esta cuenta fue eliminada y ya no está disponible.');
+                  return;
+                }
+                router.replace(nextPath); }}
               onCancel={() => {
                 try { window.localStorage.removeItem('ciszu-auth-pending'); } catch {}
                 setTwoFactor(null);

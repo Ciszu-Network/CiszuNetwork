@@ -55,6 +55,7 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
           TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY_CISZUNETWORK }}
+          CISZU_PROFILE_PASSWORD: ${{ secrets.CISZU_PROFILE_PASSWORD }}
         run: node .github/scripts/with-cloudflare-env.mjs projects/ciszu/website pnpm --filter ciszunetwork-website run build:vinext
       - name: Build CiszukoAntony with Cloudflare env
         env:

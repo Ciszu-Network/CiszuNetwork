@@ -73,15 +73,17 @@ describe('updateGuildConfig', () => {
     expect(db.select).toHaveBeenCalledTimes(1);
   });
 
-  it('sigue devolviendo la config aunque el upsert falle', async () => {
+  it('propaga el error del upsert y no deja la caché con un valor falso', async () => {
     const { db } = createDb(null);
     dbState.set(db);
     vi.spyOn(db, 'insert').mockImplementationOnce(() => {
       throw new Error('boom');
     });
 
-    const updated = await updateGuildConfig('g-upd-fail', { prefix: 'x!' });
-    expect(updated.prefix).toBe('x!');
+    await expect(updateGuildConfig('g-upd-fail', { prefix: 'x!' })).rejects.toThrow('boom');
+    // La caché se invalida: el siguiente GET lee la config real (defaults).
+    const cfg = await getGuildConfig('g-upd-fail');
+    expect(cfg.prefix).toBe('cz!');
   });
 });
 

@@ -15,6 +15,9 @@ import {
   resolveLevelAuthor,
 } from '@/lib/levels/levelMeta';
 
+import { validateUnlockConsistency } from '@/lib/albums/unlockServer';
+import { syncArtistMention } from '@/lib/artistMentionsServer';
+
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -44,6 +47,9 @@ const patchSchema = z
     license_url: z.string().trim().max(500).nullable().optional(),
     duration_sec: z.number().int().min(0).max(3600).optional(),
     restore: z.boolean().optional(),
+    unlock_by_order: z.boolean().optional(),
+    unlock_requirements: z.object({ albums: z.array(z.string().trim().max(120)).max(80).optional(), tracks: z.array(z.string().trim().max(120)).max(80).optional() }).optional(),
+    unlock_by_instruction: z.object({ requirePremium: z.boolean().optional(), minXp: z.number().min(0).max(100000000).optional(), minLevel: z.number().min(0).max(100000).optional(), tags: z.array(z.string().trim().max(40)).max(30).optional() }).optional(),
   })
   .refine((value) => Object.keys(value).length > 0, { message: 'empty_update' });
 
@@ -215,7 +221,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       let restoreQuery = sb.schema('muzicmania').from('custom_levels').update(restoreUpdate).eq('id', id);
       if (!adminEditor) restoreQuery = restoreQuery.eq('user_id', user.userId);
       const { data: restored, error: restoreError } = await restoreQuery
-        .select('id,user_id,title,description,track_id,difficulty,bpm,chart_offset,status,archived,official,official_slot,plays,likes,created_at,updated_at,published_at,artist,artist_user_id,album_id,audio_url,cover_url,disc_url,duration_sec,source_url,license,license_url')
+        .select('id,user_id,title,description,track_id,difficulty,bpm,chart_offset,status,archived,official,official_slot,plays,likes,created_at,updated_at,published_at,artist,artist_user_id,album_id,audio_url,cover_url,disc_url,duration_sec,source_url,license,license_url,unlock_by_order,unlock_requirements,unlock_by_instruction')
         .single();
       if (restoreError) throw new Error(restoreError.message);
       return NextResponse.json({ level: { ...(restored as Row), deleted_at: null }, restored: true });
@@ -334,6 +340,24 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (parsed.data.artist !== undefined || nextArtist !== String(current.artist ?? '') || !nextAudioUrl) update.artist = nextArtist;
     if (parsed.data.artist_user_id !== undefined || nextArtistUserId !== (current.artist_user_id ?? null) || !nextAudioUrl) update.artist_user_id = nextAudioUrl ? nextArtistUserId : null;
     if (parsed.data.album_id !== undefined) update.album_id = nextAlbumId;
+    if (parsed.data.unlock_by_order !== undefined) update.unlock_by_order = parsed.data.unlock_by_order;
+    if (parsed.data.unlock_requirements !== undefined) {
+      update.unlock_requirements = {
+        albums: Array.from(new Set(parsed.data.unlock_requirements.albums ?? [])),
+        tracks: Array.from(new Set(parsed.data.unlock_requirements.tracks ?? [])),
+      };
+    }
+    if (parsed.data.unlock_by_instruction !== undefined) update.unlock_by_instruction = parsed.data.unlock_by_instruction;
+    if (parsed.data.unlock_by_order !== undefined || parsed.data.unlock_requirements !== undefined) {
+      const unlockCheck = await validateUnlockConsistency(sb, {
+        nodeKey: `track:${id}`,
+        requirements: update.unlock_requirements ?? current.unlock_requirements,
+        unlockByOrder: update.unlock_by_order !== undefined ? update.unlock_by_order === true : current.unlock_by_order === true,
+      });
+      if (!unlockCheck.ok) {
+        return NextResponse.json({ error: 'unlock_inconsistency', message: unlockCheck.message, cycles: unlockCheck.cycles }, { status: 409 });
+      }
+    }
     if (parsed.data.audio_url !== undefined) update.audio_url = nextAudioUrl;
     if (parsed.data.cover_url !== undefined) update.cover_url = nextCoverUrl;
     if (parsed.data.disc_url !== undefined) update.disc_url = nextDiscUrl;
@@ -381,9 +405,20 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       .eq('id', id);
     if (!adminEditor) updateQuery = updateQuery.eq('user_id', user.userId);
     const { data, error } = await updateQuery
-      .select('id,user_id,title,description,track_id,difficulty,bpm,chart_offset,status,archived,official,official_slot,plays,likes,created_at,updated_at,published_at,artist,artist_user_id,album_id,audio_url,cover_url,disc_url,duration_sec,source_url,license,license_url')
+      .select('id,user_id,title,description,track_id,difficulty,bpm,chart_offset,status,archived,official,official_slot,plays,likes,created_at,updated_at,published_at,artist,artist_user_id,album_id,audio_url,cover_url,disc_url,duration_sec,source_url,license,license_url,unlock_by_order,unlock_requirements,unlock_by_instruction')
       .single();
     if (error) throw new Error(error.message);
+    const effectiveArtistUserId = (data as Row).artist_user_id ? String((data as Row).artist_user_id) : null;
+    const effectiveAudioUrl = (data as Row).audio_url ? String((data as Row).audio_url) : '';
+    const effectivePublished = nextStatus === 'published' || (parsed.data.status === undefined && (data as Row).status === 'published');
+    if (effectiveArtistUserId && effectiveAudioUrl && (effectivePublished || parsed.data.artist_user_id !== undefined || parsed.data.status === 'published')) {
+      await syncArtistMention(sb, {
+        levelId: id,
+        levelTitle: String((data as Row).title ?? effectiveTitle ?? ''),
+        artistUserId: effectiveArtistUserId,
+        publisherUserId: String((data as Row).user_id ?? user.userId),
+      });
+    }
     let reward: Row | null = null;
     if (nextStatus === 'published') {
       const { data: rewardData, error: rewardError } = await sb.schema('muzicmania').rpc('grant_level_upload_reward', {

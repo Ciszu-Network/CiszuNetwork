@@ -1,13 +1,14 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { useToast } from '@ciszu/ui';
+import { Icon, IconSelect, useToast } from '@ciszu/ui';
 import { appealReport, fetchReports, updateReport, type ReportRecord } from '@/lib/supportApi';
 import { inputClass } from './SupportField';
 
 const REASON_LABEL: Record<string, string> = {
   spam: 'Spam', harassment: 'Acoso', hate: 'Odio', nudity: 'Contenido sexual',
-  impersonation: 'Suplantacion', cheating: 'Trampas', scam: 'Estafa', other: 'Otro',
+  impersonation: 'Suplantación', cheating: 'Trampas', scam: 'Estafa',
+  copyright: 'Copyright', stolen_content: 'Contenido robado', other: 'Otro',
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -107,14 +108,21 @@ export default function ReportsPanel({ staffMode = false, onlyAppeals = false }:
           {staffMode && <span className="rounded-xl bg-emerald-400/10 px-4 py-2 text-[9px] font-black uppercase tracking-widest text-emerald-300">Bandeja de moderacion</span>}
         </div>
         <div className="flex items-center gap-2">
-          <select value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-xl border border-white/10 bg-black/60 px-3 py-2 text-[9px] font-bold uppercase text-white">
-            <option value="">Todos los estados</option>
-            <option value="pending">Pendientes</option>
-            <option value="reviewing">En revision</option>
-            <option value="escalated">Escaladas</option>
-            <option value="resolved">Resueltas</option>
-            <option value="dismissed">Descartadas</option>
-          </select>
+          <IconSelect
+            value={status}
+            options={[
+              { value: '', label: 'Todos los estados', icon: <Icon name="stack" size={11} /> },
+              { value: 'pending', label: 'Pendientes', icon: <Icon name="clock" size={11} /> },
+              { value: 'reviewing', label: 'En revisión', icon: <Icon name="refresh" size={11} /> },
+              { value: 'escalated', label: 'Escaladas', icon: <Icon name="bolt" size={11} /> },
+              { value: 'resolved', label: 'Resueltas', icon: <Icon name="check" size={11} /> },
+              { value: 'dismissed', label: 'Descartadas', icon: <Icon name="close" size={11} /> },
+            ]}
+            onChange={setStatus}
+            ariaLabel="Filtrar denuncias por estado"
+            portal
+            buttonClassName="!rounded-xl !border-white/10 !bg-black/60 !px-3 !py-2 !text-[9px] !text-white"
+          />
           <button type="button" onClick={() => void load()} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-white">Actualizar</button>
         </div>
       </div>
@@ -152,12 +160,35 @@ export default function ReportsPanel({ staffMode = false, onlyAppeals = false }:
                 </div>
                 {staffMode && (
                   <div className="flex flex-wrap items-center gap-2">
-                    <select value={report.priority} disabled={busy === report.id} onChange={(e) => void patch(report.id, { priority: e.target.value })} className="rounded-lg border border-white/10 bg-black/60 px-2 py-1 text-[8px] font-bold uppercase text-white">
-                      <option value="low">Baja</option><option value="normal">Normal</option><option value="high">Alta</option><option value="critical">Critica</option>
-                    </select>
-                    <select value={report.status} disabled={busy === report.id} onChange={(e) => void patch(report.id, { status: e.target.value })} className="rounded-lg border border-white/10 bg-black/60 px-2 py-1 text-[8px] font-bold uppercase text-white">
-                      <option value="pending">Pendiente</option><option value="reviewing">Revisando</option><option value="resolved">Resuelta</option><option value="dismissed">Descartada</option><option value="escalated">Escalada</option>
-                    </select>
+                    <IconSelect
+                      value={report.priority}
+                      options={[
+                        { value: 'low', label: 'Baja', icon: <Icon name="arrow-back" size={10} /> },
+                        { value: 'normal', label: 'Normal', icon: <Icon name="clock" size={10} /> },
+                        { value: 'high', label: 'Alta', icon: <Icon name="bolt" size={10} /> },
+                        { value: 'critical', label: 'Crítica', icon: <Icon name="flame" size={10} /> },
+                      ]}
+                      onChange={(value) => { if (busy !== report.id) void patch(report.id, { priority: value }); }}
+                      ariaLabel="Prioridad de la denuncia"
+                      disabled={busy === report.id}
+                      portal
+                      buttonClassName="!rounded-lg !border-white/10 !bg-black/60 !px-2 !py-1 !text-[8px] !text-white"
+                    />
+                    <IconSelect
+                      value={report.status}
+                      options={[
+                        { value: 'pending', label: 'Pendiente', icon: <Icon name="clock" size={10} /> },
+                        { value: 'reviewing', label: 'Revisando', icon: <Icon name="eye" size={10} /> },
+                        { value: 'resolved', label: 'Resuelta', icon: <Icon name="check" size={10} /> },
+                        { value: 'dismissed', label: 'Descartada', icon: <Icon name="close" size={10} /> },
+                        { value: 'escalated', label: 'Escalada', icon: <Icon name="bolt" size={10} /> },
+                      ]}
+                      onChange={(value) => { if (busy !== report.id) void patch(report.id, { status: value }); }}
+                      ariaLabel="Estado de la denuncia"
+                      disabled={busy === report.id}
+                      portal
+                      buttonClassName="!rounded-lg !border-white/10 !bg-black/60 !px-2 !py-1 !text-[8px] !text-white"
+                    />
                     <button type="button" disabled={busy === report.id} onClick={() => void patch(report.id, { strike: true })} className="rounded-lg border border-neon-red/30 bg-neon-red/10 px-2 py-1 text-[8px] font-black uppercase tracking-widest text-neon-red">Aplicar strike</button>
                   </div>
                 )}

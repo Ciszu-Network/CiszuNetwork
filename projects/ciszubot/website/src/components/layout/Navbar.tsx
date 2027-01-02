@@ -518,7 +518,7 @@ export default function Navbar({ account }: NavbarProps) {
           </Link>
 
           <div className="hidden lg:block w-px h-7 bg-gradient-to-b from-transparent via-white/20 to-transparent mx-1 shrink-0" />
-          <div className="hidden lg:flex items-center gap-1 flex-1 min-w-0 overflow-visible">
+          <div className="hidden lg:flex items-center gap-1 flex-1 min-w-0 overflow-hidden">
             {NAV_PAGES.map((link, idx) => {
               const active = isActive(link.href);
               const responsiveClass = active ? 'flex' : (NAV_HIDE_CLS[idx] ?? 'flex');
@@ -545,6 +545,9 @@ export default function Navbar({ account }: NavbarProps) {
                 <span>Premium</span>
               </Link>
             )}
+
+          </div>
+
             <div
               className={
                 // El desplegable Information SIEMPRE visible: es el índice
@@ -566,8 +569,6 @@ export default function Navbar({ account }: NavbarProps) {
               </Link>                {openDropdown === 'Information' && (
                 <div className="absolute top-full left-0 pt-2 w-56 z-50 animate-fade-in-down origin-top drop-shadow-2xl">
                   <div className="bg-[#0a0a14]/98 backdrop-blur-2xl border border-border rounded-xl py-2 shadow-2xl max-h-[70vh] overflow-y-auto">
-                    <div className="px-4 py-2 text-xs font-black text-neon-blue/80 uppercase tracking-widest">{dict.nav.information}</div>
-                    <div className="h-px bg-white/10 mx-2" />
                     {INFO_PAGES.map((sub) => (
                       <Link
                         key={sub.href}
@@ -588,7 +589,6 @@ export default function Navbar({ account }: NavbarProps) {
                 </div>
                 )}
             </div>
-          </div>
 
           <div className="flex items-center gap-2 ml-auto shrink-0">
             {/* Invitar — botón compacto: navega a la página /discord (flujo exclusivo) */}

@@ -155,17 +155,6 @@ export async function PATCH(req: NextRequest) {
         allowed = String(roleRow?.role ?? '').toLowerCase() === 'owner';
       } catch { allowed = false; }
       if (!allowed) {
-        try {
-          const { data: ownedRainbow } = await admin.schema('muzicmania').from('user_inventory')
-            .select('item_id, shop_items!inner(category, asset_key)')
-            .eq('user_id', user.userId)
-            .eq('shop_items.category', 'title')
-            .eq('shop_items.asset_key', 'title_staff_owner')
-            .maybeSingle();
-          allowed = Boolean(ownedRainbow);
-        } catch { allowed = false; }
-      }
-      if (!allowed) {
         return NextResponse.json({ error: 'label_skin_not_owned', message: 'La skin rainbow es un cosmético de rango Owner.' }, { status: 403 });
       }
     }

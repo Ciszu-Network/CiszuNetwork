@@ -61,17 +61,41 @@ export default function SanctionNotice({
         const user = data?.user;
         if (!user) return;
         const publicDb: any = supabase.schema?.('public');
-        if (!publicDb) return;
-
-        const res = await publicDb
-          .from('sanctions')
-          .select('id, type, reason, actor, created_at, expires_at')
-          .eq('user_id', user.id)
-          .in('type', ['ban', 'mute'])
-          .order('created_at', { ascending: false })
-          .limit(5);
-
-        const rows = ((res?.data as Sanction[] | null) ?? []);
+        const rows: Sanction[] = [];
+        if (publicDb) {
+          const res = await publicDb
+            .from('sanctions')
+            .select('id, type, reason, actor, created_at, expires_at')
+            .eq('user_id', user.id)
+            .in('type', ['ban', 'mute'])
+            .order('created_at', { ascending: false })
+            .limit(5);
+          rows.push(...((res?.data as Sanction[] | null) ?? []));
+        }
+        // Sanciones automáticas del anticheat (MuzicMania y ecosistema).
+        try {
+          const acDb: any = supabase.schema?.('anticheat');
+          if (acDb) {
+            const acRes = await acDb
+              .from('sanctions')
+              .select('id, type, reason, issued_by, created_at, expires_at')
+              .eq('user_id', user.id)
+              .order('created_at', { ascending: false })
+              .limit(5);
+            const acRows = ((acRes?.data as Array<Record<string, unknown>> | null) ?? []).map((r) => ({
+              id: String(r.id),
+              type: String(r.type),
+              reason: String(r.reason ?? ''),
+              actor: String(r.issued_by ?? 'automod'),
+              created_at: String(r.created_at),
+              expires_at: (r.expires_at as string | null) ?? null,
+            }));
+            rows.push(...acRows);
+          }
+        } catch {
+          /* sin schema anticheat en esta web */
+        }
+        rows.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
         const now = Date.now();
         const active = rows.find((r) => !r.expires_at || Date.parse(r.expires_at) > now);
         if (!active) return;
@@ -130,7 +154,7 @@ export default function SanctionNotice({
             <span className="text-ink">Fecha:</span> {new Date(sanction.created_at).toLocaleString('es-VE')}
           </p>
           <p>
-            <span className="text-ink">Provocado por:</span> {sanction.actor?.includes('automod') ? 'Automod' : sanction.actor}
+            <span className="text-ink">Provocado por:</span> {/automod|anticheat|system/i.test(sanction.actor ?? '') ? 'Automod' : (sanction.actor || 'Sistema')}
           </p>
           <p>
             <span className="text-ink">Vigencia:</span>{' '}

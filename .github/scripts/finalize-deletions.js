@@ -59,6 +59,21 @@ with expired as (
   from expired e
   where u.id = e.user_id
   returning u.id
+), creds as (
+  delete from internal.service_credentials c
+  using expired e
+  where c.user_id = e.user_id
+  returning c.id
+), sessions as (
+  delete from auth.sessions s
+  using expired e
+  where s.user_id = e.user_id
+  returning s.id
+), refresh as (
+  delete from auth.refresh_tokens r
+  using expired e
+  where r.user_id = e.user_id
+  returning r.id
 )
 update public.account_deletions d
 set status = 'expired'

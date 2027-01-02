@@ -213,6 +213,24 @@ const FAQS: InfoFaqItem[] = [
     a: 'Usa la página de Support para abrir una incidencia con la página afectada, el navegador y una captura. También puedes escribir desde la página de Contacto o abrir un issue en GitHub.',
     tags: 'error bug reporte incidencia sitio web soporte',
   },
+  {
+    category: 'privacidad',
+    q: '¿Qué pasa si elimino mi cuenta CISZU ID?',
+    a: 'La cuenta pasa a suspensión de 15 días: se desindexa y se anonimiza públicamente como Deleted Account, conservando un respaldo. Dentro de ese plazo puedes recuperarla al iniciar sesión (30 días sin poder eliminarla). Pasados los 15 días se invalidan credenciales y validación; el UUID y el correo quedan vinculados para siempre y al registrarte de nuevo con ese correo verás un disclaimer de cuenta eliminada.',
+    tags: 'eliminar cuenta ciszu id suspension 15 dias recuperar deleted account uuid correo',
+  },
+  {
+    category: 'privacidad',
+    q: '¿Las sanciones desaparecen si borro la cuenta?',
+    a: 'No. Los baneos, mutes y sanciones por IP permanecen ligados al UUID y a la IP, así que no se pueden saltar eliminando y creando otra cuenta. Al entrar con una cuenta sancionada verás un modal con motivo, fecha, autor y vigencia.',
+    tags: 'sanciones ban mute eliminacion uuid ip apelar modal',
+  },
+  {
+    category: 'soporte',
+    q: '¿Cómo funcionan soporte, contacto y feedback?',
+    a: 'Soporte (con sesión iniciada) abre un ticket real con seguimiento, referencia y aviso por correo al equipo y a ti; puedes seguir el hilo en Mis tickets. Contacto y Feedback usan el mismo pipeline real con validación de email, teléfono, país y dispositivo, y envían copia por correo.',
+    tags: 'soporte contacto feedback ticket correo email referencia seguimiento',
+  },
 ];
 
 const TOPICS: InfoCardItem[] = [

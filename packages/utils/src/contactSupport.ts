@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { sendSmailorInbox, sendSmailorOutbound } from './smailor';
 import { resolveActiveSiteOriginServer, siteWorkerOrigin } from './siteRouting';
 
-export type ContactSource = 'contact' | 'support';
+export type ContactSource = 'contact' | 'feedback' | 'support';
 export type SupportSiteKey = 'ciszunetwork' | 'ciszubot' | 'ciszukoantony' | 'muzicmania';
 
 export const SUPPORT_SITES: Record<
@@ -95,7 +95,7 @@ function rows(form: Record<string, string>): string {
 
 function internalHtml(payload: ContactSupportPayload): string {
   const site = SUPPORT_SITES[payload.site];
-  const title = payload.source === 'support' ? 'Nuevo ticket de soporte' : 'Nuevo mensaje de contacto';
+  const title = payload.source === 'support' ? 'Nuevo ticket de soporte' : payload.source === 'feedback' ? 'Nuevo feedback' : 'Nuevo mensaje de contacto';
   const user = payload.user ?? {};
   return `
     <div style="font-family:system-ui,sans-serif;line-height:1.6;color:#0f172a;max-width:720px;margin:0 auto">
@@ -110,9 +110,9 @@ function internalHtml(payload: ContactSupportPayload): string {
         <table style="width:100%;border-collapse:collapse">
           <tr><td style="padding:6px 10px;color:#64748b;font-size:12px">Nombre</td><td style="padding:6px 10px;font-size:13px">${escapeHtml(payload.name)}</td></tr>
           <tr><td style="padding:6px 10px;color:#64748b;font-size:12px">Email</td><td style="padding:6px 10px;font-size:13px">${escapeHtml(payload.email)}</td></tr>
-          <tr><td style="padding:6px 10px;color:#64748b;font-size:12px">Cuenta</td><td style="padding:6px 10px;font-size:13px">${escapeHtml(user.username ?? '—')} · ${escapeHtml(user.id ?? 'sin sesión')}</td></tr>
-          <tr><td style="padding:6px 10px;color:#64748b;font-size:12px">Email de cuenta</td><td style="padding:6px 10px;font-size:13px">${escapeHtml(user.email ?? '—')}</td></tr>
-          <tr><td style="padding:6px 10px;color:#64748b;font-size:12px">Tickets activos</td><td style="padding:6px 10px;font-size:13px">${payload.activeTickets ?? '—'} / ${payload.ticketLimit ?? '—'} · posición ${payload.ticketIndex ?? '—'}</td></tr>
+          <tr><td style="padding:6px 10px;color:#64748b;font-size:12px">Cuenta</td><td style="padding:6px 10px;font-size:13px">${user.id ? `${escapeHtml(user.username ? `@${user.username}` : 'Cuenta sin username')}${user.displayName ? ` · ${escapeHtml(user.displayName)}` : ''} · ${escapeHtml(user.id)}` : 'Sin sesión'}</td></tr>
+          <tr><td style="padding:6px 10px;color:#64748b;font-size:12px">Email de cuenta</td><td style="padding:6px 10px;font-size:13px">${escapeHtml(user.email ?? (user.id ? 'No disponible' : 'Sin sesión'))}</td></tr>
+          <tr><td style="padding:6px 10px;color:#64748b;font-size:12px">Tickets activos</td><td style="padding:6px 10px;font-size:13px">${user.id ? `${payload.activeTickets ?? 0} / ${payload.ticketLimit ?? 3}${payload.ticketIndex ? ` · posición ${payload.ticketIndex}` : ''}` : 'Sin sesión'}</td></tr>
         </table>
         <h2 style="margin:22px 0 8px;font-size:15px">Datos completos del formulario</h2>
         <table style="width:100%;border-collapse:collapse;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden">${rows(payload.form)}</table>
@@ -130,7 +130,7 @@ function receiptHtml(payload: ContactSupportPayload, siteUrl: string): string {
         <p style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#67e8f9">${escapeHtml(site.name)}</p>
         <h1 style="margin:8px 0 0;font-size:22px">${payload.source === 'support' ? 'Ticket recibido' : 'Mensaje recibido'}</h1>
       </div>
-      <p style="margin:18px 0">Hemos recibido tu ${payload.source === 'support' ? 'solicitud de soporte' : 'mensaje de contacto'}. Referencia: <strong>${escapeHtml(payload.ticketId ?? 'CONTACTO-DIRECTO')}</strong>.</p>
+      <p style="margin:18px 0">Hemos recibido tu ${payload.source === 'support' ? 'solicitud de soporte' : payload.source === 'feedback' ? 'feedback' : 'mensaje de contacto'}. Referencia: <strong>${escapeHtml(payload.ticketId ?? 'CONTACTO-DIRECTO')}</strong>.</p>
       <p style="margin:0 0 8px;font-size:12px;color:#64748b">Asunto</p>
       <p style="margin:0 0 16px;font-weight:600">${escapeHtml(payload.subject)}</p>
       <p style="margin:0 0 8px;font-size:12px;color:#64748b">Fecha</p>
@@ -307,7 +307,7 @@ function plainText(payload: ContactSupportPayload): string {
     .map(([key, value]) => `${key}: ${value}`)
     .join('\n');
   return [
-    `${payload.source === 'support' ? 'Nuevo ticket de soporte' : 'Nuevo mensaje de contacto'} — ${site.name}`,
+    `${payload.source === 'support' ? 'Nuevo ticket de soporte' : payload.source === 'feedback' ? 'Nuevo feedback' : 'Nuevo mensaje de contacto'} — ${site.name}`,
     `Referencia: ${payload.ticketId ?? 'CONTACTO-DIRECTO'}`,
     `Nombre: ${payload.name}`,
     `Email: ${payload.email}`,
@@ -324,7 +324,7 @@ export async function sendContactSupportEmails(
   payload: ContactSupportPayload,
 ): Promise<{ internal: boolean; receipt: boolean; smailorInbox: boolean }> {
   const site = SUPPORT_SITES[payload.site];
-  const tag = payload.source === 'support' ? 'Soporte' : 'Contacto';
+  const tag = payload.source === 'support' ? 'Soporte' : payload.source === 'feedback' ? 'Feedback' : 'Contacto';
   const subject = `[${tag}] ${payload.subject}`.slice(0, 180);
   const internal = await send(siteRecipients(payload.site), subject, internalHtml(payload), payload.email);
   // Si Resend y Gmail no pudieron avisar al equipo, el ticket entra igualmente

@@ -25,125 +25,155 @@ const I = {
 };
 
 const HELP_DOCKS = [
-  { 
+  {
     id: 1, title: "Recuperación de Cuenta", category: "Cuenta", color: "neon-blue", icon: I.shield, href: "/support",
     desc: "Si has perdido el acceso a tu cuenta, puedes iniciar un proceso de recuperación manual verificando tu identidad a través del correo electrónico vinculado.",
     tags: "login password contraseña recuperar perdido email correo seguridad identity"
   },
-  { 
+  {
     id: 2, title: "Ajuste de Latencia (Offset)", category: "Juego", color: "neon-red", icon: I.zap, href: "/information#tutorial",
     desc: "Calibra el tiempo de respuesta visual y sonoro para asegurar que tus pulsaciones sean precisas. Un buen offset es la clave para obtener puntuaciones perfectas.",
     tags: "calibracion offset delay audio sincronizacion lag beat tiempo rítmico"
   },
-  { 
+  {
     id: 3, title: "Controles y WASD", category: "Guía", color: "neon-blue", icon: I.monitor, href: "/information#tutorial",
     desc: "Aprende a configurar tu mapeo de teclas preferido. Soporte completo para WASD, Flechas y configuraciones personalizadas para una ergonomía superior.",
     tags: "teclado controls keyboard mouse raton controles pad mando joystick configuracion teclas setup mapping"
   },
-  { 
+  {
     id: 4, title: "{t.pages.helpExt.optOf} FPS", category: "Técnico", color: "neon-cyan", icon: I.cpu, href: "/information#ecosistema",
     desc: "Guía técnica para maximizar el rendimiento de tu navegador. Evita el stuttering y las caídas de frames durante las canciones de alto BPM.",
     tags: "fps lag rendimiento performance optimizacion frames monitor hardware gpu cpu fluidez"
   },
-  { 
+  {
     id: 5, title: "Reporte de Bugs", category: "Soporte", color: "neon-pink", icon: I.alertCircle, href: "/contact",
     desc: "¿Encontraste algo que no funciona bien? Reporta errores visuales o de lógica directamente a nuestro equipo para una corrección rápida.",
     tags: "bug error reporte fallo glitch crash mal funcionamiento problema staff ticket"
   },
-  { 
+  {
     id: 6, title: "Problemas de Audio", category: "Técnico", color: "neon-blue", icon: I.messageCircle, href: "/support",
     desc: "Soluciones a problemas comunes de falta de sonido, distorsión o eco. Optimiza la salida de audio de tu sistema para la mejor experiencia rítmica.",
     tags: "sonido audio music musica volumen output salida distorsion eco speaker cascos audifonos"
   },
-  { 
+  {
     id: 7, title: "Skins Personalizadas", category: "Personalización", color: "neon-cyan", icon: I.chevronRight, href: "/library",
     desc: "Domina el arte de la personalización visual. Aprende a aplicar texturas y temas que se adapten a tu estilo de juego.",
     tags: "aspecto skins colores visual temas apariencia flechas notes notas personalizacion"
   },
-  { 
+  {
     id: 8, title: "Login y Registro", category: "Cuenta", color: "neon-blue", icon: I.shield, href: "/support",
     desc: "Gestión segura de cuentas. Aprende a vincular servicios externos y mantener tu progreso sincronizado en la nube de MuzicMania.",
     tags: "cuenta account login registrar ingreso entrar crear nube sync sincronizacion"
   },
-  { 
+  {
     id: 9, title: "Privacidad de Perfil", category: "Cuenta", color: "neon-pink", icon: I.globe, href: "/policy",
     desc: "Tú controlas quién ve tus estadísticas. Ajusta la visibilidad de tu perfil y récords personales en la tabla de líderes globales.",
     tags: "privacidad privacy datos perfil ocultar visible seguridad records ranking personal"
   },
-  { 
+  {
     id: 10, title: "Seguridad 2FA", category: "Cuenta", color: "neon-blue", icon: I.shield, href: "/profile",
     desc: "Protege tu cuenta con autenticación de dos factores. Una capa extra de seguridad para evitar accesos no autorizados a tus datos.",
     tags: "seguridad protection 2fa autenticacion codigo proteccion hack cuenta seguro"
   },
-  { 
+  {
     id: 11, title: "Rankings Globales", category: "Competitivo", color: "neon-yellow", icon: I.globe, href: "/leaderboard",
     desc: "Mídete contra los mejores del mundo. Consulta los rankings actualizados en tiempo real y descubre en qué posición estás.",
     tags: "ranking leaderboard top mejores puntos scores puntuacion global mundial"
   },
-  { 
+  {
     id: 12, title: "Modo Multijugador", category: "Social", color: "neon-blue", icon: I.messageCircle, href: "/information",
     desc: "Compite cara a cara. Información sobre el estado del servidor multiplayer y cómo crear salas para enfrentarte a tus amigos.",
     tags: "multiplayer online social amigos salas versus pvp competitivo jugar remoto"
   },
-  { 
+  {
     id: 13, title: "Tienda y Créditos", category: "Comercio", color: "neon-blue", icon: I.chevronRight, href: "/about",
     desc: "Explora el catálogo de cosméticos y apoya el desarrollo continuo del motor mediante micro-transacciones éticas y transparentes.",
     tags: "tienda shop comprar creditos dinero coins monedas cosmeticos apoyo donar"
   },
-  { 
+  {
     id: 14, title: "Ayuda Directa", category: "Soporte", color: "neon-blue", icon: I.messageCircle, href: "/contact",
     desc: "Habla con nuestro Staff. Si tu problema no está en este manual, nuestro equipo te asistirá de forma personalizada.",
     tags: "staff contacto mensaje directo soporte ayuda humano asistencia ticket"
   },
-  { 
+  {
     id: 15, title: "Normas de Comunidad", category: "Legal", color: "neon-red", icon: I.alertCircle, href: "/rules",
     desc: "Mantén un ambiente sano. Lee las reglas de convivencia y comportamiento que rigen a todos los miembros de Ciszu Network.",
     tags: "reglas normas reglas comportamiento toxicidad respeto reglas comunidad foro"
   },
-  { 
+  {
     id: 16, title: "Términos de Servicio", category: "Legal", color: "neon-blue", icon: I.chevronRight, href: "/terms",
     desc: "El marco legal de tu estancia aquí. Consulta tus derechos y responsabilidades como usuario del motor de ritmo MuzicMania.",
     tags: "legal terminos condiciones contrato tos service derechos obligaciones legalidad"
   },
-  { 
+  {
     id: 17, title: "Soporte Técnico 24/7", category: "Soporte", color: "neon-pink", icon: I.messageCircle, href: "/support",
     desc: "Asistencia ininterrumpida para fallos críticos de la plataforma. Nuestro sistema de monitoreo asegura estabilidad constante.",
     tags: "soporte tecnico support 24h ayuda asistencias mantenimientos servidor caido"
   },
-  { 
+  {
     id: 18, title: "Eventos y Torneos", category: "Comunidad", color: "neon-yellow", icon: I.globe, href: "/changelog",
     desc: "No te pierdas de nada. Mantente al día con las próximas temporadas competitivas y eventos especiales con premios exclusivos.",
     tags: "eventos torneos seasons temporadas premios noticias novedades updates"
   },
-  { 
+  {
     id: 19, title: "Calibración Monitor", category: "Técnico", color: "neon-blue", icon: I.monitor, href: "/information#tutorial",
     desc: "Optimiza la tasa de refresco y el lag de entrada de tu pantalla para una sincronización visual perfecta con las notas.",
     tags: "hz monitor pantalla refresco lag visual sincronizacion vista ojos fluidez"
   },
-  { 
+  {
     id: 20, title: "Mapas y Canciones", category: "Contenido", color: "neon-cyan", icon: I.chevronRight, href: "/library",
     desc: "Explora la inmensa biblioteca de pistas. Desde clásicos oficiales hasta contribuciones estelares de la comunidad.",
     tags: "canciones tracks mapas music musica biblioteca library play contenido niveles"
   },
-  { 
+  {
     id: 21, title: "Contribución Código", category: "Dev", color: "neon-blue", icon: I.cpu, href: "/information#ecosistema",
     desc: "Si eres desarrollador y el ritmo corre por tus venas, descubre cómo puedes ayudar a mejorar el código del proyecto.",
     tags: "dev git github codigo programacion contribuir ayudar desarrollo motor engine"
   },
-  { 
+  {
     id: 22, title: "Soporte / Donaciones", category: "Apoyo", color: "neon-pink", icon: I.chevronRight, href: "/about",
     desc: "MuzicMania crece gracias a ti. Descubre las formas en las que puedes contribuir económicamente a mantener los servidores online.",
     tags: "donar apoyar dinero patreon payment pago ayuda servidor costos financiero"
   },
-  { 
+  {
     id: 23, title: "API para Devs", category: "Dev", color: "neon-cyan", icon: I.cpu, href: "/documentation",
     desc: "Documentación técnica avanzada para integrar los datos rítmicos de MuzicMania en tus propias aplicaciones o sitios web.",
     tags: "api devs documentacion integracion datos programadores desarrollo externo web"
   },
-  { 
+  {
     id: 24, title: "Estado de Servidores", category: "Técnico", color: "neon-green", icon: I.globe, href: "/stats",
     desc: "Consulta en tiempo real el rendimiento de nuestra infraestructura y si hay mantenimientos programados para el sistema.",
     tags: "estado server status infra mantenimiento online uptime respuesta red ping"
+  },
+  {
+    id: 25, title: "Modo Álbum y Gauntlet", category: "Jugabilidad", color: "neon-cyan", icon: I.messageCircle, href: "/play",
+    desc: "Los álbumes agrupan canciones con portada, orden y progreso compartido; al completarlos obtienes recompensas y desbloqueos con ciclos. El gauntlet encadena niveles usando paciencia y sanidad: si fallas demasiado termina la sesión y las recompensas escalan con tu racha.",
+    tags: "album gauntlet paciencia sanidad ciclos desbloqueos recompensas modo"
+  },
+  {
+    id: 26, title: "Ranked Multijugador", category: "Competitivo", color: "neon-yellow", icon: I.globe, href: "/play",
+    desc: "Salas 1v1 en tiempo real con ELO y divisiones por temporada, emparejamiento balanceado, anti-cheat con sanciones y compensación de ELO si una sala se invalida. También puedes compartir la carta de resultado.",
+    tags: "ranked multijugador 1v1 elo division temporada salas anticheat"
+  },
+  {
+    id: 27, title: "Privacidad del Perfil", category: "Cuenta", color: "neon-pink", icon: I.shield, href: "/settings/profile",
+    desc: "En Configuración → Privacidad decides la visibilidad general y qué datos se muestran (ranked, niveles publicados/artista, favoritos, guardados, última conexión). El perfil público respeta cada opción.",
+    tags: "privacidad perfil visibilidad ranked favoritos guardados online configuracion"
+  },
+  {
+    id: 28, title: "Menciones de Artista", category: "Contenido", color: "neon-purple", icon: I.info, href: "/play",
+    desc: "Al publicar niveles puedes mencionar artistas; ellos aceptan, ignoran o revocan la mención. Solo las menciones aceptadas de publicadores verificados cuentan para logros y aparecen enlazadas.",
+    tags: "artista menciones niveles verificados logros publicar"
+  },
+  {
+    id: 29, title: "Compartir y Códigos QR", category: "Social", color: "neon-blue", icon: I.chevronRight, href: "/library",
+    desc: "Los menús de 3 puntos de niveles, álbumes, artículos y perfiles tienen Compartir: invoca la hoja del sistema y abre un modal con enlace copiable y QR compartible.",
+    tags: "compartir share qr enlace tres puntos perfil album item"
+  },
+  {
+    id: 30, title: "Denuncias, 3 puntos y Logros", category: "Soporte", color: "neon-red", icon: I.alertCircle, href: "/support",
+    desc: "Denuncia abusos con motivo, explicación y evidencia opcional; los reportes se enrutan por scope y categoría. Los logros ranked y menciones aceptadas alimentan tus insignias automáticamente.",
+    tags: "denuncia reporte moderacion copyright logros ranked insignias 3 puntos"
   },
 ];
 

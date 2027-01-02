@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { createRateLimiter, parseJsonBody, firstZodMessage } from '@ciszunetwork/utils';
 import { adminClient, authenticate } from '../../../auth/2fa/_lib';
 import { cleanupStaleRooms, pingRoomMember, touchRoom } from '../../_lib';
+import { formatForMode, teamForSlot } from '@/lib/ranked/rankedSystem';
+import { checkRankedSanction } from '@/lib/ranked/rankedServer';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -66,8 +68,13 @@ export async function POST(req: NextRequest) {
       await pingRoomMember(admin, room.id, user.userId);
       return NextResponse.json({ room: await detail(admin, room.id) });
     }
+    if (room.ranked) {
+      const sanction = await checkRankedSanction(admin, user.userId);
+      if (sanction.blocked) return NextResponse.json({ error: 'ranked_banned', message: sanction.reason || 'Ranked bloqueado temporalmente.' }, { status: 403 });
+    }
     if (room.status !== 'waiting') return NextResponse.json({ error: 'room_not_waiting' }, { status: 409 });
-    if (players.length >= Number(room.max_players)) return NextResponse.json({ error: 'room_full' }, { status: 409 });
+    const format = formatForMode(String(room.mode));
+    if (players.length >= Number(room.max_players ?? format.players)) return NextResponse.json({ error: 'room_full' }, { status: 409 });
 
     // No permitir estar en dos salas activas a la vez.
     const { data: existing } = await admin
@@ -89,7 +96,7 @@ export async function POST(req: NextRequest) {
       room_id: room.id,
       user_id: user.userId,
       slot,
-      team: Math.floor(slot / 2),
+      team: teamForSlot(format.id, slot),
       ready: false,
       last_seen: new Date().toISOString(),
     });

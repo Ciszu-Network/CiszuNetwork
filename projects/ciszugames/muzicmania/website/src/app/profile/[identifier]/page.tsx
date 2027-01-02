@@ -1,14 +1,14 @@
 'use client';
 
 import React, { useEffect, useState, type ReactNode } from 'react';
-import { dayLabel } from '@/lib/plural';
+import { dayLabel, pluralizeCount } from '@/lib/plural';
 import { useT } from '@/hooks/useT';
 import { useParams, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { supabase } from '@/config/supabase';
 import MainLayout from '@/components/templates/MainLayout';
 import QuickDocks from '@/components/molecules/QuickDocks';
-import { Icon, PresenceBadge, ProfileAvatar, ProfileFrame, ProfileName, SocialIcon, countryByCode, shareContent, useToast } from '@ciszu/ui';
+import { Icon, PresenceBadge, ProfileAvatar, ProfileFrame, ProfileName, SocialIcon, countryByCode, useToast } from '@ciszu/ui';
 import { useAppStore } from '@/store/useAppStore';
 import Link from 'next/link';
 import { usePageTitle } from '@/lib/usePageTitle';
@@ -17,6 +17,9 @@ import BadgesSection from '@/components/profile/BadgesSection';
 import InventorySection from '@/components/profile/InventorySection';
 import ProfileSeasonSection from '@/components/season/ProfileSeasonSection';
 import ProfileBestSongs from '@/components/profile/ProfileBestSongs';
+import ProfileRankedSection from '@/components/profile/ProfileRankedSection';
+import ProfileLevelsSections from '@/components/profile/ProfileLevelsSections';
+import ArtistMentionsPanel from '@/components/profile/ArtistMentionsPanel';
 import ProfileFavoriteItems from '@/components/profile/ProfileFavoriteItems';
 import ProfileReviewsSection from '@/components/profile/ProfileReviewsSection';
 import { nextRankForLevel, rankForLevel } from '@/lib/ranks';
@@ -25,6 +28,7 @@ import { RankIcon } from '@/components/profile/RankIcon';
 import ProfileCustomizeModal from '@/components/profile/ProfileCustomizeModal';
 import { ExpModal } from '@/components/economy/ExpModal';
 import { emitProfileCosmetic, PROFILE_COSMETIC_EVENT } from '@/lib/profileCosmeticSync';
+import ShareModal, { type ShareTarget } from '@/components/share/ShareModal';
 
 
 
@@ -69,6 +73,7 @@ export default function DynamicProfilePage() {
   const [favoriteItems, setFavoriteItems] = useState<Array<Record<string, any>>>([]);
   const [previewMode, setPreviewMode] = useState(false);
   const [isBotAccount, setIsBotAccount] = useState(false);
+  const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null);
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -322,7 +327,8 @@ export default function DynamicProfilePage() {
     es: 'Español', en: 'English', pt: 'Português', fr: 'Français', de: 'Deutsch', it: 'Italiano',
     ja: '日本語', ko: '한국어', zh: '中文', ru: 'Русский', ar: 'العربية', hi: 'हिन्दी',
   };
-  const labelAnimated = !isBot && (Boolean(profile?.label_skin_animated) || (profile?.label_skin === 'rainbow' && roleKey === 'owner'));
+  const safeLabelSkin = !isBot && (profile?.label_skin !== 'rainbow' || roleKey === 'owner') ? profile?.label_skin : null;
+  const labelAnimated = !isBot && (Boolean(profile?.label_skin_animated) || (safeLabelSkin === 'rainbow' && roleKey === 'owner'));
   const socialLinks = (profile?.social_links && typeof profile.social_links === 'object'
     ? Object.entries(profile.social_links as Record<string, unknown>).filter(([, value]) => typeof value === 'string' && value.length > 0)
     : []) as Array<[string, string]>;
@@ -510,19 +516,16 @@ export default function DynamicProfilePage() {
     }
   };
 
-  const shareProfile = async () => {
+  const shareProfile = () => {
     if (!profile) return;
     const url = profile.username
       ? `${window.location.origin}/profile/@${encodeURIComponent(profile.username)}`
       : `${window.location.origin}/profile/${encodeURIComponent(profile.id)}`;
-    const result = await shareContent({
+    setShareTarget({
       title: `${profile.display_name || profile.username || 'MuzicMania'} · MuzicMania`,
-      text: `Mira mi perfil de MuzicMania: @${profile.username || profile.display_name || 'jugador'}`,
+      text: `Mira este perfil de MuzicMania: @${profile.username || profile.display_name || 'jugador'}`,
       url,
     });
-    if (result === 'copied') toast('Enlace del perfil copiado.', 'success');
-    else if (result === 'failed') toast('No se pudo compartir el perfil.', 'error');
-    else toast('Perfil listo para compartir.', 'success');
   };
 
   const handleProfileSaved = (patch: Record<string, unknown>) => {
@@ -641,7 +644,7 @@ export default function DynamicProfilePage() {
               <div className="space-y-1">
                 <ProfileName
                   name={profile.display_name}
-                  skin={isBot ? null : profile.label_skin}
+                  skin={safeLabelSkin}
                   title={isBot ? null : profile.equipped_title}
                   animated={!isBot && labelAnimated}
                   as="h2"
@@ -703,7 +706,7 @@ export default function DynamicProfilePage() {
                   const frozen = streakInfo.state === 'frozen';
                   return (
                     <span
-                      title={`Racha de misiones · récord: ${dayLabel(streakInfo.longest_days)}${activeToday ? '' : ' · aún no jugaste hoy'}`}
+                      title={`Racha de misiones · récord: ${dayLabel(streakInfo.longest_days)}${activeToday ? '' : (isOwnProfile ? ' · aún no jugaste hoy' : ' · no ha jugado hoy')}`}
                       className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[9px] font-black uppercase tracking-widest ${
                         activeToday
                           ? 'border-orange-400/40 bg-orange-500/10 text-orange-200'
@@ -810,7 +813,7 @@ export default function DynamicProfilePage() {
                     </div>
                     <div className="flex items-center gap-2 rounded-full border border-white/5 bg-white/5 px-4 py-2">
                       <Icon name="users" size={14} className="text-neon-cyan" />
-                      {followState.followers} seguidores · {followState.following} siguiendo
+                      {pluralizeCount(followState.followers, 'seguidor', 'seguidores')} · {pluralizeCount(followState.following, 'siguiendo', 'siguiendo')}
                     </div>
                   </div>
 
@@ -889,21 +892,21 @@ export default function DynamicProfilePage() {
                           <span className="inline-flex items-center gap-2 rounded-2xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-emerald-300">
                             <ActionIcon name="check" /> Amigos
                           </span>
-                          <button type="button" onClick={() => void friendAction('remove')} disabled={friendBusy} className="rounded-2xl border border-white/15 bg-white/5 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-white/60 hover:border-red-400/40 hover:text-red-300 disabled:opacity-50">
+                          <button type="button" onClick={() => void friendAction('remove')} disabled={friendBusy} className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-white/60 hover:border-red-400/40 hover:text-red-300 disabled:opacity-50">
                             <ActionIcon name="user-minus" /> Cancelar amistad
                           </button>
                         </>
                       ) : friendRelation === 'pending_in' ? (
-                        <button type="button" onClick={() => void friendAction('accept')} disabled={friendBusy} className="rounded-2xl border border-neon-cyan/40 bg-neon-cyan/10 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-neon-cyan hover:bg-neon-cyan hover:text-black disabled:opacity-50">
+                        <button type="button" onClick={() => void friendAction('accept')} disabled={friendBusy} className="inline-flex items-center justify-center gap-2 rounded-2xl border border-neon-cyan/40 bg-neon-cyan/10 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-neon-cyan hover:bg-neon-cyan hover:text-black disabled:opacity-50">
                           <ActionIcon name="user-plus" /> {friendBusy ? 'Aceptando…' : 'Aceptar solicitud'}
                         </button>
                       ) : (
-                        <button type="button" onClick={() => void sendFriendRequest()} disabled={friendBusy || friendRelation === 'pending_out'} className="rounded-2xl border border-neon-cyan/35 bg-neon-cyan/10 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-neon-cyan hover:bg-neon-cyan hover:text-black disabled:opacity-50">
+                        <button type="button" onClick={() => void sendFriendRequest()} disabled={friendBusy || friendRelation === 'pending_out'} className="inline-flex items-center justify-center gap-2 rounded-2xl border border-neon-cyan/35 bg-neon-cyan/10 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-neon-cyan hover:bg-neon-cyan hover:text-black disabled:opacity-50">
                           <ActionIcon name="user-plus" /> {friendRelation === 'pending_out' ? 'Solicitud enviada' : friendBusy ? 'Enviando…' : 'Añadir amigo'}
                         </button>
                       )
                     ) : (
-                      <Link href="/login" className="rounded-2xl border border-white/15 bg-white/5 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-white">
+                      <Link href="/login" className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-white">
                         Inicia sesión para conectar
                       </Link>
                     )}
@@ -1048,6 +1051,9 @@ export default function DynamicProfilePage() {
 
         {/* Perfil en columna (sin aside): temporada, mejores canciones, inventario, logros y reviews */}
         <div className="space-y-8">
+          <ProfileRankedSection userId={profile.id} isOwnProfile={isOwnProfile} />
+          {isOwnProfile && <ArtistMentionsPanel />}
+          <ProfileLevelsSections userId={profile.id} isOwnProfile={isOwnProfile} />
           <ProfileSeasonSection userId={profile.id} isOwnProfile={isOwnProfile} />
           <ProfileBestSongs userId={profile.id} />
           <InventorySection userId={profile.id} profileName={profile.display_name || profile.username} isOwnProfile={isOwnProfile} />
@@ -1091,6 +1097,7 @@ export default function DynamicProfilePage() {
           onClose={() => setCustomizeOpen(false)}
           onSaved={handleProfileSaved}
         />
+        <ShareModal target={shareTarget} onClose={() => setShareTarget(null)} />
         <QuickDocks />
       </main>
     </MainLayout>
