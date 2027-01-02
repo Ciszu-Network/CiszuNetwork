@@ -1,11 +1,10 @@
 CISZUBOT - DOCUMENTACIÓN OFICIAL
 Nombre: LICENSE
-Versión: 2.5.5
-Actualización: 2026-07-28
-Identificador: LICENSE_V2.5.5_2026_07_28_ciszubot
+Versión: 2.5.6
+Actualización: 2027-01-02
+Identificador: LICENSE_V2.5.6_2027_01_02_ciszubot
 
 ---
-
 
 LICENCIA / LICENSE
 
@@ -44,7 +43,6 @@ SOFTWARE.
 
 
 ---
-
 
 [ENGLISH]
 

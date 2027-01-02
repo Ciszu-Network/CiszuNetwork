@@ -1,7 +1,7 @@
 # SITE_ROUTING_SYSTEM — Routing multi-PaaS y fachada
 
 **Versión:** 1.9.2
-**Actualización:** 2026-12-23
+**Actualización:** 2027-01-02
 **Identificador:** SITE_ROUTING_SYSTEM
 **Definición:** sistema centralizado para definir por web el proveedor activo (dominio propio, fachada FreeDomain/DNSExit, Cloudflare Workers, Cloudflare Pages, Vercel o Netlify), su prioridad jerárquica, habilitar/deshabilitar proveedores, comprobar salud y manejar redirecciones/enlaces sin cambiar la URL pública.
 
@@ -353,4 +353,4 @@ El routing maneja el host activo y las redirecciones de páginas, pero al cambia
 
 ---
 
-_Última revisión: 23 dic 2026 (v1.9.2)._ Cuatro Workers desplegados y sanos; `facade` habilitado y activo en las 4 webs (15/15 custom domains activos, pool 3/3 sano, activo estable `*.ciszu.run.place` por prioridad); failover de fachada e infraestructura verificados; `netlify` registrado como PaaS por debajo de Vercel (`domain > facade > cf > vercel > netlify`, deshabilitado hasta desplegar `*.netlify.app`; migración `20261223000001_site_route_netlify_provider.sql` aplicada). Raíces FreeDomain verificadas (25 dic): `ciszu.run.place`, `ciszu.work.gd` y `ciszu.linkpc.net` en redirect.pizza Free con A `89.106.200.1` + TLS + 301 path/query (3/5 hostnames; Netlify `ciszu-roots-runplace` como respaldo); `www.*` → 308 canónico `https://www.ciszu.run.place/` (200); sin URL Forwarding de DNSExit. Pendiente: token API de Sentry (Bitwarden bloqueado).
+_Última revisión: 2027-01-02._ Cuatro Workers desplegados y sanos; `facade` habilitado y activo en las 4 webs (15/15 custom domains activos, pool 3/3 sano, activo estable `*.ciszu.run.place` por prioridad); failover de fachada e infraestructura verificados; `netlify` registrado como PaaS por debajo de Vercel (`domain > facade > cf > vercel > netlify`, deshabilitado hasta desplegar `*.netlify.app`; migración `20261223000001_site_route_netlify_provider.sql` aplicada). Raíces FreeDomain verificadas (25 dic): `ciszu.run.place`, `ciszu.work.gd` y `ciszu.linkpc.net` en redirect.pizza Free con A `89.106.200.1` + TLS + 301 path/query (3/5 hostnames; Netlify `ciszu-roots-runplace` como respaldo); `www.*` → 308 canónico `https://www.ciszu.run.place/` (200); sin URL Forwarding de DNSExit. Pendiente: token API de Sentry (Bitwarden bloqueado).

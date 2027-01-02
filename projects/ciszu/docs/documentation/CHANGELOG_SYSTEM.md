@@ -1,8 +1,8 @@
 # CHANGELOG_SYSTEM — Sistema de Changelog de los Proyectos (Ciszu Network)
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: CHANGELOG_SYSTEM_V1.0.0_2026_09_16_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: CHANGELOG_SYSTEM_V1.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: sistema que documenta el registro de cambios público (changelog) compartido por
 > las webs del ecosistema: modelo de datos, lógica de filtrado/orden compartida, páginas de índice
@@ -305,4 +305,4 @@ lista vacía, relacionadas y ayudantes del roadmap. El runner raíz de Vitest ya
 - `TESTING_SYSTEM.md`: convenciones de tests y runner del monorepo.
 - `DOCUMENTATION_SYSTEM.md`: estándar de cabecera, nomenclatura y límites de líneas.
 
-_Última revisión: 10 nov 2026._ Relacionado: `PACKAGES_SYSTEM.md`, `GLOBAL_COMPONENTS_SYSTEM.md`, `TESTING_SYSTEM.md`, `DOCUMENTATION_SYSTEM.md`.
+_Última revisión: 2027-01-02._ Relacionado: `PACKAGES_SYSTEM.md`, `GLOBAL_COMPONENTS_SYSTEM.md`, `TESTING_SYSTEM.md`, `DOCUMENTATION_SYSTEM.md`.

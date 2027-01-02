@@ -1,8 +1,8 @@
 ﻿# ERRORS_SYSTEM — Manejo de errores con Sentry
 
-Versión: 2.0.1
-Actualización: 2026-12-19
-Identificador: ERRORS_SYSTEM_V2.0.1_2026_12_19_ciszunetwork
+Versión: 2.0.2
+Actualización: 2027-01-02
+Identificador: ERRORS_SYSTEM_V2.0.2_2027_01_02_ciszunetwork
 
 > **Definición**: sistema de manejo de errores del ecosistema con Sentry: integración en las
 > 4 webs + bot, configs (tracing, replays, feedback), env vars, uso en código y mejora futura.
@@ -222,5 +222,5 @@ componente; UptimeRobot avisa cuando el servicio deja de responder estando fuera
 no esperadas (ver "Buenas prácticas de errores"). Los `try/catch` de control de flujo no se
 reportan.
 
-_Última revisión: 10 nov 2026._ Relacionado: `MONITORING_SYSTEM.md`, `ANALYTICS_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `MONITORING_SYSTEM.md`, `ANALYTICS_SYSTEM.md`,
 `DEVSECOPS_SYSTEM.md`, `VAULT_SYSTEM.md`.

@@ -1,8 +1,8 @@
 # DEBUGGING_SYSTEM — Sistema de Depuración Local (Ciszu Network)
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: DEBUGGING_SYSTEM_V1.0.0_2026_08_16_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: DEBUGGING_SYSTEM_V1.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: sistema que documenta cómo depurar las 4 webs del monorepo en local:
 > flujo de arranque, logs a tiempo real, estados de puertos, herramientas disponibles,
@@ -216,4 +216,4 @@ en el spec (ver `TESTING_SYSTEM.md`).
 - Frontend: `FRONTEND_SYSTEM.md`, `STYLES_SYSTEM.md`, `UI_COMPONENTS_SYSTEM.md`.
 - Errores/observabilidad: `ERRORS_SYSTEM.md`.
 
-_Última revisión: 10 nov 2026._ Relacionado: `DEV_CONSOLE_SYSTEM.md`, `LOCAL_TESTING_PROTOCOLS.md`, `TESTING_SYSTEM.md`.
+_Última revisión: 2027-01-02._ Relacionado: `DEV_CONSOLE_SYSTEM.md`, `LOCAL_TESTING_PROTOCOLS.md`, `TESTING_SYSTEM.md`.

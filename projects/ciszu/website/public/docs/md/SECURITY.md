@@ -1,142 +1,90 @@
 CISZU NETWORK - DOCUMENTACIÓN OFICIAL
 Nombre: SECURITY
-Versión: 3.0.0
-Actualización: 2026-08-01
-Identificador: SECURITY_V3.0.0_2026_08_01_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: SECURITY_V2.0.1_2027_01_02_ciszunetwork
 
 ---
-
 
 SEGURIDAD / SECURITY
 
 [ESPAÑOL]
-
 POLÍTICA DE SEGURIDAD DE CISZU NETWORK
 
 La seguridad de los proyectos, datos y comunidad de Ciszu Network es una prioridad fundamental.
 
 PRINCIPIOS DE SEGURIDAD
-1. Privacidad: No compartimos información personal de miembros sin su consentimiento explícito.
-2. Transparencia: Las acciones de seguridad son documentadas y comunicadas a la comunidad.
-3. Prevención: Implementamos medidas proactivas contra vulnerabilidades y amenazas.
-4. Mínimo Privilegio: Cada componente tiene solo los permisos necesarios para funcionar.
+1. Privacidad: no compartimos información personal sin consentimiento explícito.
+2. Transparencia: las acciones de seguridad se documentan y comunican.
+3. Prevención: medidas proactivas contra vulnerabilidades y amenazas.
+4. Mínimo privilegio: cada componente tiene solo los permisos necesarios.
+5. Zero secretos en el repositorio: el repo es público y las credenciales viven solo en vault cifrado local y Bitwarden.
 
-MEDIDAS DE SEGURIDAD IMPLEMENTADAS
-
-Código y Dependencias:
-- Uso de pnpm con ignore-scripts=true para prevenir ejecución de malware en postinstall
-- TypeScript estricto para reducir errores de tipo y vulnerabilidades
-- ESLint para análisis estático de código
-- Prohibido el uso de dangerouslySetInnerHTML (prevención de XSS)
-- Renderizado nativo de React que escapa y sanitiza automáticamente
-- Sanitización DOMPurify en componentes compartidos que requieren HTML dinámico
-- Auditoría de dependencias (pnpm audit, cargo audit, trivy) contra bases CVE/RUSTSEC
-
-MARCO DE DESARROLLO SEGURO (DevSecOps)
-
-Ciszu Network aplica la filosofía DevSecOps: la seguridad se integra en cada
-etapa del ciclo de vida del desarrollo (SDLC), bajo marcos normativos globales
-estables: OWASP Top 10, NIST SP 800-218 (SSDF) e ISO/IEC 27001.
-
-- Shift-Left: las pruebas de seguridad se ejecutan lo más temprano posible,
-  desde el pre-commit local hasta el despliegue.
-- SAST (Análisis Estático): Semgrep, Secretlint, Gitleaks y CodeQL detectan
-  vulnerabilidades, malas prácticas y secretos directamente en el código fuente.
-- DAST (Análisis Dinámico): OWASP ZAP prueba las aplicaciones desplegadas
-  desde el exterior, simulando ataques reales (SQLi, XSS).
-- Gestión de secretos: hooks de pre-commit, .env excluido de git y política de
-  rotación de credenciales ante cualquier filtración (Secret Sprawl).
-- Reporte de vulnerabilidades públicas: se opera con la base CVE/CWE para el
-  seguimiento de dependencias.
+MEDIDAS IMPLEMENTADAS
+Código y dependencias:
+- pnpm con ignore-scripts=true para evitar ejecución de scripts maliciosos.
+- TypeScript estricto, ESLint, Semgrep, CodeQL, gitleaks y auditorías de dependencias en CI.
+- Prohibido dangerouslySetInnerHTML con datos de usuario; escape/sanitización nativa y CSP.
+- Rate limiting en endpoints POST y validación con Zod/TypeBox.
 
 Infraestructura:
-- Variables de entorno en .env (excluido de git)
-- Claves públicas (NEXT_PUBLIC_) contienen solo tokens anónimos
-- Supabase con Row Level Security (RLS) habilitado
-- Operaciones críticas mediante RPC (Postgres Functions) del lado del servidor
-- Despliegue automatizado a través de Vercel con HTTPS forzado
+- Cloudflare Workers/Pages con HTTPS forzado, WAF/Turnstile y cabeceras de seguridad.
+- Supabase con Row Level Security (RLS) en todas las tablas, policies por comando y RPC para operaciones críticas.
+- Middleware con CSP e IAST; variables de entorno fuera de git y secretos gestionados en vault cifrado.
+- Backups de base de datos y documentación; monitoreo con UptimeRobot, Sentry y alertas ntfy.
+
+Cuentas CISZU ID:
+- Contraseñas con hash seguro, MFA opcional (email OTP, SMS, TOTP, passkeys), 20 códigos de recuperación y tickets de un solo uso.
+- API tokens personales con prefijo, hash, scopes y verificación 2FA.
+- Historial de dispositivos/sesiones, cierre remoto y aviso de nuevo dispositivo.
+- Eliminación de cuenta con 15 días de recuperación y anonimización multiesquema.
+- Testing accounts reales aisladas por web y con caducidad automática.
 
 Comunidad:
-- Verificación de cuentas en Discord
-- Sistema de roles con control de acceso granular
-- Filtros anti-spam automatizados
-- Registro de auditoría de acciones de moderación
+- Verificación de cuentas en Discord, roles con permisos granulares, Automod y auditoría de moderación.
 
 REPORTAR VULNERABILIDADES
-Si encuentras una vulnerabilidad de seguridad en cualquiera de los proyectos
-de Ciszu Network, repórtala inmediatamente a: ciszunetwork@outlook.com
-(asunto: "Seguridad").
-
-Por favor, no divulges la vulnerabilidad públicamente hasta que sea resuelta.
-Trabajamos para responder a todos los reportes de seguridad en un plazo máximo
-de 48 horas.
-
-CONTACTO DE SEGURIDAD
-Email: ciszunetwork@outlook.com (Asunto: "Seguridad")
+Reporta cualquier vulnerabilidad a ciszunetwork@outlook.com con asunto "Seguridad". No divulgues el fallo públicamente hasta su resolución. Trabajamos para responder en un máximo de 48 horas.
+No incluyas secretos reales en issues públicos.
 
 
 ---
 
-
 [ENGLISH]
-
 CISZU NETWORK SECURITY POLICY
 
-The security of Ciszu Network's projects, data, and community is a fundamental priority.
+The security of Ciszu Network projects, data, and community is a fundamental priority.
 
 SECURITY PRINCIPLES
-1. Privacy: We do not share member personal information without explicit consent.
-2. Transparency: Security actions are documented and communicated to the community.
-3. Prevention: We implement proactive measures against vulnerabilities and threats.
-4. Least Privilege: Each component has only the permissions necessary to function.
+1. Privacy: we do not share personal information without explicit consent.
+2. Transparency: security actions are documented and communicated.
+3. Prevention: proactive measures against vulnerabilities and threats.
+4. Least privilege: every component has only the permissions it needs.
+5. Zero secrets in the repository: the repo is public and credentials live only in the local encrypted vault and Bitwarden.
 
-SECURITY MEASURES IMPLEMENTED
-
-Code and Dependencies:
-- Use of pnpm with ignore-scripts=true to prevent malware execution in postinstall
-- Strict TypeScript to reduce type errors and vulnerabilities
-- ESLint for static code analysis
-- Prohibited use of dangerouslySetInnerHTML (XSS prevention)
-- Native React rendering that automatically escapes and sanitizes
-- DOMPurify sanitization in shared components requiring dynamic HTML
-- Dependency auditing (pnpm audit, cargo audit, trivy) against CVE/RUSTSEC databases
-
-SECURE DEVELOPMENT FRAMEWORK (DevSecOps)
-
-Ciszu Network applies the DevSecOps philosophy: security is integrated into
-every stage of the software development lifecycle (SDLC), under stable global
-regulatory frameworks: OWASP Top 10, NIST SP 800-218 (SSDF) and ISO/IEC 27001.
-
-- Shift-Left: security tests run as early as possible, from local pre-commit to deployment.
-- SAST (Static Analysis): Semgrep, Secretlint, Gitleaks and CodeQL detect
-  vulnerabilities, bad practices and secrets directly in source code.
-- DAST (Dynamic Analysis): OWASP ZAP tests deployed applications from the
-  outside, simulating real attacks (SQLi, XSS).
-- Secrets management: pre-commit hooks, .env excluded from git, and credential
-  rotation policy after any leak (Secret Sprawl).
-- Public vulnerability reporting: operations rely on the CVE/CWE base for
-  dependency tracking.
+IMPLEMENTED MEASURES
+Code and dependencies:
+- pnpm with ignore-scripts=true to prevent malicious script execution.
+- Strict TypeScript, ESLint, Semgrep, CodeQL, gitleaks, and dependency audits in CI.
+- dangerouslySetInnerHTML with user data is prohibited; native escaping/sanitization and CSP.
+- Rate limiting on POST endpoints and Zod/TypeBox validation.
 
 Infrastructure:
-- Environment variables in .env (excluded from git)
-- Public keys (NEXT_PUBLIC_) contain only anonymous tokens
-- Supabase with Row Level Security (RLS) enabled
-- Critical operations via RPC (Postgres Functions) server-side
-- Automated deployment through Vercel with forced HTTPS
+- Cloudflare Workers/Pages with forced HTTPS, WAF/Turnstile, and security headers.
+- Supabase with Row Level Security (RLS) on all tables, per-command policies, and RPC for critical operations.
+- CSP/IAST middleware; environment variables outside git and secrets managed in an encrypted vault.
+- Database and documentation backups; monitoring with UptimeRobot, Sentry, and ntfy alerts.
+
+CISZU ID accounts:
+- Secure password hashing, optional MFA (email OTP, SMS, TOTP, passkeys), 20 recovery codes, and single-use tickets.
+- Personal API tokens with prefix, hash, scopes, and 2FA verification.
+- Device/session history, remote revocation, and new-device alerts.
+- Account deletion with a 15-day recovery window and multi-schema anonymization.
+- Real testing accounts isolated per website with automatic expiration.
 
 Community:
-- Discord account verification
-- Role system with granular access control
-- Automated anti-spam filters
-- Moderation action audit logging
+- Discord account verification, granular role permissions, Automod, and moderation audit logs.
 
 REPORTING VULNERABILITIES
-If you find a security vulnerability in any of the Ciszu Network projects,
-report it immediately to: ciszunetwork@outlook.com
-(subject: "Security").
-
-Please do not disclose the vulnerability publicly until it is resolved.
-We work to respond to all security reports within a maximum of 48 hours.
-
-SECURITY CONTACT
-Email: ciszunetwork@outlook.com (Subject: "Security")
+Report any vulnerability to ciszunetwork@outlook.com with subject "Security". Do not disclose it publicly until resolved. We aim to respond within 48 hours.
+Never include real secrets in public issues.

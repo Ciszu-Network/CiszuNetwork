@@ -1,8 +1,8 @@
 ﻿# DISCORD_SECURITY_PROTOCOLS — Protocolos de Seguridad de Discord (CiszuBot)
 
-Versión: 1.0.0
-Actualización: 2026-10-23
-Identificador: DISCORD_SECURITY_PROTOCOLS_V1.0.0_2026_08_13_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: DISCORD_SECURITY_PROTOCOLS_V1.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: Protocolos de seguridad específicos del bot de Discord (CiszuBot): protección del token, permisos de invitación, rate limits de la API de Discord, manejo de datos de usuarios, verificación de comandos y checklist de auditoría. Lo genérico del ecosistema vive en `SECURITY_PROTOCOLS.md` (ciszu).
 
@@ -248,3 +248,4 @@ Alertas: UptimeRobot + ntfy (ver `MONITORING_SYSTEM.md`, ciszu). Errores de runt
 
 **¿Dónde está la seguridad genérica?** En `SECURITY_PROTOCOLS.md` (ciszu); este doc cubre solo lo específico de Discord.
 
+_Última revisión: 2027-01-02._

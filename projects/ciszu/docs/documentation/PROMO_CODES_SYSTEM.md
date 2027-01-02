@@ -2,8 +2,8 @@
 
 | Campo | Valor |
 | --- | --- |
-| **Versión** | 1.0 |
-| **Actualización** | 16 dic 2026 |
+| **Versión** | 1.1.0 |
+| 2027-01-02 | 16 dic 2026 |
 | **Identificador** | `PROMO_CODES_SYSTEM` |
 | **Definición** | Sistema compartido de códigos virtuales de canjeo (PROMO y CC) para las 4 webs: creación supervisada, alcance por website, límites/filtros, recompensas automáticas, auditoría inmutable, panel staff, devcon y solicitudes de creador/CC. |
 
@@ -306,6 +306,6 @@ donde se canjeen (alcance global).
 
 ---
 
-_Última revisión: 16 dic 2026._ Relacionados: `SECURITY_PROTOCOLS.md`, `DB_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionados: `SECURITY_PROTOCOLS.md`, `DB_SYSTEM.md`,
 `ACCOUNT_SYSTEM.md`, `FRONTEND_SYSTEM.md`, `DEV_CONSOLE_SYSTEM.md`, `PROJECTS_SYSTEM.md`,
 `STATUS_SYSTEM.md`.

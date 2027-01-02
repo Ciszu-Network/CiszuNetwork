@@ -1,7 +1,7 @@
 # MOBILE_LAUNCHER_PLAN
 
 **Versión:** 1.0
-**Actualización:** 2026-11-10
+**Actualización:** 2027-01-02
 **Identificador:** MOBILE_LAUNCHER_PLAN
 **Definición:** Plan de empaquetado Android APK e iOS del launcher de MuzicMania.
 
@@ -157,3 +157,5 @@ devuelve `configured=false` en los servicios que las requieren.
 
 _Última revisión: 27 dic 2026. Relacionados: `MOBILE_APP_SYSTEM`, `TAURI_SYSTEM`,
 `PROJECT_STATE`, `AUTH_SYSTEM`, `LOCAL_TESTING_PROTOCOLS`._
+
+_Última revisión: 2027-01-02._

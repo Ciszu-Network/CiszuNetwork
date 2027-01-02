@@ -86,5 +86,4 @@ Documentación corporativa/genérica no duplicada aquí; vive en
 - La documentación es oficial: se revisa en commits y no es basura de agentes.
 - Los doc de sistema/protocolo/guía deben cumplir el mínimo de líneas del estándar.
 
-_Última revisión: 10 nov 2026._ Relacionado: `PROJECT_STATE.md`, `TAURI_SYSTEM.md`, `STORE_ECONOMY_PLAN.md`.
-
+_Última revisión: 2027-01-02._ Relacionado: `PROJECT_STATE.md`, `TAURI_SYSTEM.md`, `STORE_ECONOMY_PLAN.md`.

@@ -1,8 +1,8 @@
 # Ciszu Network — Backend y Schema de Base de Datos
 
 Version: 1.0.0
-Actualizacion: 2026-08-26
-Identificador: BACKEND_SCHEMA_ciszu_PROTOCOLS_V1.0.0_2026_08_26_ciszunetwork
+Actualizacion: 2027-01-02
+Identificador: BACKEND_SCHEMA_ciszu_PROTOCOLS_V1.0.0_2027_01_02_ciszunetwork
 
 > **Definicion**: Backend y esquema de Ciszu Network.
 
@@ -40,4 +40,4 @@ Tablas:
 - SQL en `services/supabase/migrations/`, aplicadas con `scripts/apply-migration-XX.js`.
 
 ---
-_Ultima revision: 10 nov 2026_. Relacionado: DB_SYSTEM, ORM_SYSTEM, SECURITY_PROTOCOLS.
+_Última revisión: 2027-01-02._ Relacionado: DB_SYSTEM, ORM_SYSTEM, SECURITY_PROTOCOLS.

@@ -1,8 +1,8 @@
 # BUSINESS_SYSTEM — Modelos, Estrategia y Estructura de negocio
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: BUSINESS_SYSTEM_V2.0.0_2026_08_13_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: BUSINESS_SYSTEM_V2.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: marco completo del negocio de Ciszu Network (ago 2026): modelos de
 > referencia e ingresos, estrategias de producto/marketing/empresarial/relaciones, y
@@ -206,4 +206,4 @@ ecosistema es `ciszunetwork@outlook.com`.
 | `REVIEWS_SYSTEM.md` | Reputación y confianza social |
 | `ONLINE_SERVICES_SYSTEM.md` | Fuente de verdad de costos/servicios |
 
-_Última revisión: 10 nov 2026._
+_Última revisión: 2027-01-02._

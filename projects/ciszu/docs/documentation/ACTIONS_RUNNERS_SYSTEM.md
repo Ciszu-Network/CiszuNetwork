@@ -1,8 +1,8 @@
 # ACTIONS_RUNNERS_SYSTEM — Sistema de Runners y Automatización Local (Ciszu Network)
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: ACTIONS_RUNNERS_SYSTEM_V2.0.0_2026_08_15_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: ACTIONS_RUNNERS_SYSTEM_V2.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: sistema que documenta cómo el monorepo ejecuta sus automatizaciones (CI,
 > tests, deploys) **sin depender del billing de GitHub Actions**: un conjunto de scripts
@@ -405,6 +405,6 @@ semgrep usa `setup-python` en Linux, gitleaks descarga el binario de cada OS).
 - [ ] (Futuro) Decidir runner Windows nativo vs Linux/WSL2 para los jobs de seguridad
       (CodeQL, DAST, Semgrep) — ver §5.4.
 
-_Última revisión: 10 nov 2026._ Relacionado: `GLOBAL_SYSTEM.md`, `DOCKER_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `GLOBAL_SYSTEM.md`, `DOCKER_SYSTEM.md`,
 `MONITORING_SYSTEM.md`, `SECURITY_PROTOCOLS.md`, `VAULT_SYSTEM.md`, `VPS_PLAN.md`,
 `DEVSECOPS_SYSTEM.md`, `PROJECTS_SYSTEM.md`, `STATUS_SYSTEM.md`.

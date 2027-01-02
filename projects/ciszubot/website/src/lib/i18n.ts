@@ -17,7 +17,7 @@ export const CISZU_NETWORK = 'https://www.ciszu.run.place';
 export const CISZUKO_ANTONY = 'https://antony.ciszu.run.place';
 
 export const BOT_PREFIX = 'cz!';
-export const BOT_VERSION = 'v3.2.0';
+export const BOT_VERSION = 'v3.20.4';
 
 // === Email de feedback ===
 export const FEEDBACK_EMAIL = 'ciszunetwork@gmail.com';
@@ -142,7 +142,7 @@ const es = {
     ],
   },
   commandsSection: {
-    kicker: '72 comandos · 9 categorías',
+    kicker: '179 comandos · 13 categorías',
     title: 'Comandos',
     subtitle: 'Usa cz!comando en el chat o /comando con la barra de Discord.',
     viewAll: 'Ver todos los comandos',
@@ -2244,7 +2244,7 @@ const en = {
     ],
   },
   commandsSection: {
-    kicker: '72 commands · 9 categories',
+    kicker: '179 commands · 13 categories',
     title: 'Commands',
     subtitle: 'Type cz!command in chat or /command with the Discord bar.',
     viewAll: 'View all commands',

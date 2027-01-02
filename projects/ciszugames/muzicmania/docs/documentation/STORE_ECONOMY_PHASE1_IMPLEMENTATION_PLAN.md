@@ -1850,4 +1850,4 @@ git commit -m "docs(muzicmania): plan de tienda y economia"
 - Cada task debe terminar con sus pruebas y commit propios.
 - Si un test falla por el entorno de Supabase, no se avanza a la siguiente task hasta corregir la migración o la lógica.
 
-_Última revisión: 10 nov 2026._ Relacionado: `STORE_ECONOMY_PLAN.md`, `PROJECT_STATE.md`.
+_Última revisión: 2027-01-02._ Relacionado: `STORE_ECONOMY_PLAN.md`, `PROJECT_STATE.md`.

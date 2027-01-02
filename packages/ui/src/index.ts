@@ -443,3 +443,6 @@ export type { MobileAppRuntime, MobilePlatform, MobileDeviceType, MobileBrowserD
 
 export { MuzicmaniaStaffPanel } from './staff/MuzicmaniaStaffPanel';
 export type { MuzicmaniaStaffPanelProps } from './staff/MuzicmaniaStaffPanel';
+
+export { InfoEcosystem2027 } from './info/InfoEcosystem2027';
+export type { InfoEcosystemSite } from './info/InfoEcosystem2027';

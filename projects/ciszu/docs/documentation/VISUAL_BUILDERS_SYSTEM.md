@@ -1,8 +1,8 @@
 # VISUAL_BUILDERS_SYSTEM — Editores visuales de UI/UX (Ciszu Network)
 
-Versión: 1.2.0
-Actualización: 2026-11-10
-Identificador: VISUAL_BUILDERS_SYSTEM_V1.2.0_2026_08_24_ciszunetwork
+Versión: 1.2.1
+Actualización: 2027-01-02
+Identificador: VISUAL_BUILDERS_SYSTEM_V1.2.1_2027_01_02_ciszunetwork
 
 > **Definición**: sistema que documenta la decisión de qué editor visual de UI/UX usar en el
 > ecosistema: comparativa Onlook vs Plasmic vs Puck vs Subframe (estado verificado 18 ago 2026),
@@ -621,6 +621,6 @@ superficie de edición no existe (o responde 404) en Vercel.
 - `VAULT_SYSTEM.md` — secretos de Plasmic/Puck/Subframe.
 - `TODO.md` — tarea origen (solo lo edita Ciszuko Antony).
 
-_Última revisión: 10 nov 2026._ Relacionado: `FRONTEND_SYSTEM.md`, `UI_COMPONENTS_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `FRONTEND_SYSTEM.md`, `UI_COMPONENTS_SYSTEM.md`,
 `STYLES_SYSTEM.md`, `PACKAGES_SYSTEM.md`, `CDN_SYSTEM.md`, `SECURITY_PROTOCOLS.md`,
 `TOOLS_EVALUATION_PLAN.md`, `VAULT_SYSTEM.md`.

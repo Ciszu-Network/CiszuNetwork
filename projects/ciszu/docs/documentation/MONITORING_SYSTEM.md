@@ -1,8 +1,8 @@
 # MONITORING_SYSTEM — Sistema de monitoreo externo (UptimeRobot) — Ciszu Network
 
-Versión: 2.1.0
-Actualización: 2026-11-14
-Identificador: MONITORING_SYSTEM_V2.1.0_2026_11_14_ciszunetwork
+Versión: 2.1.1
+Actualización: 2027-01-02
+Identificador: MONITORING_SYSTEM_V2.1.1_2027_01_02_ciszunetwork
 
 > **Definición**: sistema de monitoreo externo del ecosistema con UptimeRobot: qué se
 > vigila, configuración de los 5 monitores, alertas y evolución futura.
@@ -240,5 +240,5 @@ que nadie (si el PC cae, el monitor cae con él).
 **¿Nueva web/CiszuBot API?** Añadir su monitor con el checklist de keyword y alertas
 correspondiente.
 
-_Última revisión: 14 nov 2026._ Relacionado: `CLOUDFLARE_SYSTEM.md`, `RAG_VECTORS_PLAN.md`,
+_Última revisión: 2027-01-02._ Relacionado: `CLOUDFLARE_SYSTEM.md`, `RAG_VECTORS_PLAN.md`,
 `ERRORS_SYSTEM.md`, `ANALYTICS_SYSTEM.md`, `NTFY_SYSTEM.md`, `SCHEDULE_PROTOCOLS.md`.

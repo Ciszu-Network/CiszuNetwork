@@ -1,8 +1,8 @@
 ﻿# TAX_PLAN — Plan Fiscal Integral de Ciszu Network (Venezuela)
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: TAX_PLAN_V2.0.0_2026_08_13_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: TAX_PLAN_V2.0.1_2027_01_02_ciszunetwork
 
 > **Alcance**: plan fiscal que cubre **todas las personas y entidades** del ecosistema Ciszu
 > Network: la persona natural Ciszuko Antony (fase actual), la futura empresa (persona jurídica),
@@ -201,5 +201,5 @@ para la declaración de ISLR es recomendable.
 | `TRADEMARK_PLAN.md` | Marca como activo intangible |
 | `PAYMENTS_SYSTEM.md` | Documentación de pagos recibidos |
 
-_Última revisión: 10 nov 2026._ Relacionado: `RIF_PERSON_PLAN.md`, `COMMERCIAL_REGISTRATION_PLAN.md`,
+_Última revisión: 2027-01-02._ Relacionado: `RIF_PERSON_PLAN.md`, `COMMERCIAL_REGISTRATION_PLAN.md`,
 `INTERNATIONAL_LLC_PLAN.md`, `TRADEMARK_PLAN.md`, `COMPANY_REGISTRATION_PLAN.md`.

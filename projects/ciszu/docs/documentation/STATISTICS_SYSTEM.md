@@ -1,8 +1,8 @@
 # STATISTICS_SYSTEM — Estadísticas reales del ecosistema
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: STATISTICS_SYSTEM_V2.0.0_2026_08_13_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: STATISTICS_SYSTEM_V2.0.1_2027_01_02_ciszunetwork
 
 > Documento con las cifras verificables y actuales de Ciszu Network (ago 2026). Los datos
 > provienen de fuentes del propio ecosistema (Supabase, Vercel, UptimeRobot, PostHog) y del
@@ -12,7 +12,7 @@ Identificador: STATISTICS_SYSTEM_V2.0.0_2026_08_13_ciszunetwork
 ## Repositorio
 
 - **Stacks**: Next.js 15 ×4 webs + bot Discord.js (TypeScript, Node 24) + Tauri (Rust) para MuzicMania.
-- **Comandos del bot**: 72 comandos en 9 categorías.
+- **Comandos del bot**: 179 comandos en 13 categorías.
 - **Migraciones de BD aplicadas**: 17 (jul–ago 2026).
 - **Tests**: suite Vitest 157 tests (11 ago 2026), E2E smoke + 5 E2E de seguridad.
 - **Package managers**: pnpm 12.16.1 (monorepo).
@@ -199,5 +199,5 @@ Reglas para que un número entre en este documento:
 
 - Convención: append de lo verificado; no reescribir el histórico sin justificación.
 
-_Última revisión: 10 nov 2026._ Relacionado: `ANALYTICS_SYSTEM.md`, `STATUS_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `ANALYTICS_SYSTEM.md`, `STATUS_SYSTEM.md`,
 `MONITORING_SYSTEM.md`, `DB_SYSTEM.md`.

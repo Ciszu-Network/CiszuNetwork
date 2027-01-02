@@ -1,8 +1,8 @@
 ﻿# KNOWLEDGE_SYSTEM — Estrategias de aprendizaje e investigación
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: KNOWLEDGE_SYSTEM_V2.0.0_2026_08_13_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: KNOWLEDGE_SYSTEM_V2.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: estrategias de aprendizaje e investigación del ecosistema: fuentes
 > primarias, búsquedas dirigidas, prueba empírica, cursos recomendados y hábitos de
@@ -340,5 +340,5 @@ legal o seudónimo profesional CiszukoAntony. Esto otorga fecha cierta de creaci
 Permite usar y compartir libremente, obliga a reconocer al autor original y prohíbe 
 la monetización por terceros sin autorización expresa.
 
-_Última revisión: 10 nov 2026._ Relacionado: `KNOWLEDGE_SYSTEM.md`, `FULL_STACK_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `KNOWLEDGE_SYSTEM.md`, `FULL_STACK_SYSTEM.md`,
 `TOOLS_SYSTEM.md`, `GLOBAL_SYSTEM.md`.

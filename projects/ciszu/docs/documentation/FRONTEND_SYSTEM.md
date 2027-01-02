@@ -1,8 +1,8 @@
 ﻿# FRONTEND_SYSTEM — Sistema de Frontend de los Proyectos (Ciszu Network)
 
-Versión: 1.0.1
-Actualización: 2026-11-13
-Identificador: FRONTEND_SYSTEM_V1.0.1_2026_11_13_ciszunetwork
+Versión: 1.0.2
+Actualización: 2027-01-02
+Identificador: FRONTEND_SYSTEM_V1.0.2_2027_01_02_ciszunetwork
 
 > **Definición**: sistema que documenta el **frontend** (lado cliente: componentes, estilos,
 > navegación, estado, SEO, PWA) de los proyectos de Ciszu Network: qué tecnologías se usan,
@@ -335,7 +335,6 @@ export const config = {
 - Seguridad: XSS cero, Turnstile + rate limit, CSP/IAST en middleware.
 - Toda página nueva pasa por el checklist de calidad y verificación externa.
 
-_Última revisión: 18 dic 2026._ Relacionado: `BACKEND_SYSTEM.md`, `FRAMEWORKS_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `BACKEND_SYSTEM.md`, `FRAMEWORKS_SYSTEM.md`,
 `STYLES_SYSTEM.md`, `COLOR_SYSTEM.md`, `ICON_SYSTEM.md`, `PACKAGES_SYSTEM.md` (crear),
 `INSTALLERS_SYSTEM.md`, `FULL_STACK_SYSTEM.md`, `SITE_ROUTING_SYSTEM.md`, `SECURITY_PROTOCOLS.md`.
-

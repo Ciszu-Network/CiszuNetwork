@@ -1,8 +1,8 @@
 # FULL_STACK_SYSTEM — Stack tecnológico de Ciszu Network
 
-Versión: 2.3.1
-Actualización: 2026-12-23
-Identificador: FULL_STACK_SYSTEM_V2.3.1_2026_12_23_ciszunetwork
+Versión: 2.3.2
+Actualización: 2027-01-02
+Identificador: FULL_STACK_SYSTEM_V2.3.2_2027_01_02_ciszunetwork
 
 > **Definición**: inventario actual (ago 2026) de lenguajes, frameworks, sistemas operativos,
 > herramientas y servicios del ecosistema completo. Fuente única del stack; detalles de
@@ -33,7 +33,7 @@ Inventario actual (ago 2026) de lenguajes, frameworks, sistemas operativos, herr
 
 - **Next.js 15** (App Router) + **Tailwind CSS 4** + PostCSS — las 4 webs. Fonts: Geist vía next/font.
 - **React 19** + TypeScript. Paquete UI propio `@ciszu/ui` (Icon, SmartImage, PwaRegister, InstallPdwaButton, CloudflareGuard, PostHogAnalytics).
-- **Discord.js ^14.22** + `@discordjs/voice` + play-dl (bot, 162 comandos, 13 categorías).
+- **Discord.js ^14.22** + `@discordjs/voice` + play-dl (bot, 179 comandos, 13 categorías).
 - **Subsistema +18 del bot** — 30 comandos base con aliases de estilo/género, proveedores
   Purrbot/RedGifs, autopics y triple verificación por servidor. Detalle en
   `FEATURE_FLAGS_SYSTEM.md` §3.1.
@@ -271,7 +271,7 @@ global por defecto. Ver también `TOOLS_SYSTEM.md`.
 | Errores / analítica | Sentry, PostHog, Cloudflare Web Analytics |
 | Entrega | Cloudflare Workers + Cloudflare Pages (fachada FreeDomain) + GitHub Actions + Docker (bot); Vercel y Netlify de respaldo (Netlify registrado por debajo de Vercel) |
 
-_Última revisión: 18 dic 2026._ Relacionados: `BACKEND_SYSTEM.md` · `FRONTEND_SYSTEM.md` ·
+_Última revisión: 2027-01-02._ Relacionados: `BACKEND_SYSTEM.md` · `FRONTEND_SYSTEM.md` ·
 `PACKAGES_SYSTEM.md` · `ORM_SYSTEM.md` · `VAULT_SYSTEM.md` · `TOOLS_SYSTEM.md` ·
 `ONLINE_SERVICES_SYSTEM.md` · `MODELS_LLM_SYSTEM.md` · `UI_COMPONENTS_SYSTEM.md` ·
 `FEATURE_FLAGS_SYSTEM.md` (subsistema +18) · `SITE_ROUTING_SYSTEM.md` · `DOMAINS_SYSTEM.md`.

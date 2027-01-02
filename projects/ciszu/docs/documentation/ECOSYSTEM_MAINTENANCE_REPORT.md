@@ -1,7 +1,7 @@
 # ECOSYSTEM_MAINTENANCE_REPORT — Mantenimiento, Vercel y relanzamiento
 
 **Versión:** 1.0.0
-**Actualización:** 6 de diciembre de 2026
+**Actualización:** 2027-01-02
 **Identificador:** CZ-MNT-2026-12
 **Definición:** diagnóstico del estado real del ecosistema antes del relanzamiento en Vercel, optimizaciones aplicadas, riesgos por límites del plan Hobby, runbook del 7 de diciembre y recordatorios de Top.gg y PyPI.
 
@@ -188,3 +188,5 @@ Los valores son bajos porque no hay tráfico. La referencia real es el mes que p
 5. Reaplicar Top.gg y publicar ciszupy 0.1.1.
 
 _Última revisión: 6 dic 2026. Relacionado: `VERCEL_USAGE_PLAN.md`, `STATUS_SYSTEM.md`, `PROJECTS_SYSTEM.md`, `LOCAL_TESTING_PROTOCOLS.md`._
+
+_Última revisión: 2027-01-02._

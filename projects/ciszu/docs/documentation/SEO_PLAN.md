@@ -1,8 +1,8 @@
 # SEO_PLAN — Plan de Estrategia y Herramientas SEO (Ciszu Network)
 
-Versión: 1.5.1
-Actualización: 2026-12-19
-Identificador: SEO_PLAN_V1.5.1_2026_12_19_ciszunetwork
+Versión: 1.5.2
+Actualización: 2027-01-02
+Identificador: SEO_PLAN_V1.5.2_2027_01_02_ciszunetwork
 
 > **Definición**: plan estratégico de SEO para el ecosistema Ciszu Network: auditoría técnica, investigación de keywords, optimización on-page y Core Web Vitals en 4 aplicaciones Next.js 15. Implementación activa con herramientas instaladas.
 
@@ -852,3 +852,5 @@ pnpm seo:audit:full <fecha>                    # Pipeline: SF + fixes dry-run de
 _Última actualización: 2026-12-19 (v1.5.1). Implementación inicial COMPLETADA — modo mantenimiento
 recurrente (§5.1); migración SEO a `*.ciszu.run.place` aplicada y verificada (§16).
 Semrush/Ahrefs pendientes a futuro (§2.3/§4c). Mantener este documento vivo._
+
+_Última revisión: 2027-01-02._

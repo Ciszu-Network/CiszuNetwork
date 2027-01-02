@@ -1,11 +1,10 @@
 CISZUBOT - DOCUMENTACIÓN OFICIAL
 Nombre: RULES
-Versión: 2.5.5
-Actualización: 2026-07-28
-Identificador: RULES_V2.5.5_2026_07_28_ciszubot
+Versión: 2.5.6
+Actualización: 2027-01-02
+Identificador: RULES_V2.5.6_2027_01_02_ciszubot
 
 ---
-
 
 REGLAS / RULES
 
@@ -23,7 +22,6 @@ REGLAS DE USO DE CISZUBOT
 
 
 ---
-
 
 [ENGLISH]
 

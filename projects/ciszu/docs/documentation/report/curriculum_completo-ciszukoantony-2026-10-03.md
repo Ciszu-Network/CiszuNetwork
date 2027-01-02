@@ -1,7 +1,7 @@
 # Currículum profesional — Ciszuko Antony
 
 Versión: 1.0.0
-Actualización: 2026-10-03
+Actualización: 2027-01-02
 Identificador: CV_CISZUKO_V1.0.0_2026_10_03
 
 > **Definición**: currículum profesional completo y verificable de **Francisco Antonio

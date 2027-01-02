@@ -1,8 +1,8 @@
 ﻿# GLOBAL_SYSTEM — Sistema Global y Flujo de Trabajo (Ciszu Network)
 
-Versión: 2.0.1
-Actualización: 2026-11-25
-Identificador: GLOBAL_SYSTEM_V2.0.1_2026_11_25_ciszunetwork
+Versión: 2.0.2
+Actualización: 2027-01-02
+Identificador: GLOBAL_SYSTEM_V2.0.2_2027_01_02_ciszunetwork
 
 > **Definición**: sistema global del ecosistema (antiguo WORKFLOW_SYSTEM): operación diaria del
 > monorepo, comandos, pipelines, convenciones git, CI/CD y protocolos de equipo. Además del
@@ -275,6 +275,5 @@ El repo ya no asume PowerShell como único shell:
 - `TOOLS_SYSTEM.md` — instalación y uso de las herramientas citadas.
 - `ARCHITECTURE.md` — por qué existen estos comandos y rutas.
 
-_Última revisión: 10 nov 2026._ Relacionado: `CODE_PRINCIPLES_PROTOCOLS.md`,
+_Última revisión: 2027-01-02._ Relacionado: `CODE_PRINCIPLES_PROTOCOLS.md`,
 `DEVSECOPS_SYSTEM.md`, `TOOLS_SYSTEM.md`, `PROJECTS_SYSTEM.md`.
-

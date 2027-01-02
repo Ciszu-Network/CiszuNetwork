@@ -1,11 +1,10 @@
 CISZUPY - DOCUMENTACIÓN OFICIAL
 Nombre: HELP
-Versión: 0.1.0
-Actualización: 2026-09-17
-Identificador: HELP_V0.1.0_2026_09_17_ciszupy
+Versión: 0.1.1
+Actualización: 2027-01-02
+Identificador: HELP_V0.1.1_2027_01_02_ciszupy
 
 ---
-
 
 CENTRO DE AYUDA / HELP CENTER
 
@@ -28,7 +27,6 @@ SOLUCIÓN DE PROBLEMAS COMUNES:
 
 
 ---
-
 
 [ENGLISH]
 How can we help you with Ciszupy?

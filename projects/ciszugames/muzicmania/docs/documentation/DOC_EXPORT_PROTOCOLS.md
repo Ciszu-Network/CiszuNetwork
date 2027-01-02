@@ -1,8 +1,8 @@
 # DOC_EXPORT_PROTOCOLS — Protocolo de Exportación de Documentación Oficial (MuzicMania)
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: DOC_EXPORT_PROTOCOLS_V1.0.0_2026_08_13_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: DOC_EXPORT_PROTOCOLS_V1.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: protocolo obligatorio para generar, nombrar y distribuir la documentación
 > oficial de MuzicMania. Define la nomenclatura de archivos, el flujo canónico de formatos
@@ -234,3 +234,5 @@ cambio.
 - `` `DOCUMENTATION_SYSTEM.md` `` (ver ciszu) — estándar general de documentación.
 - `` `TAURI_SYSTEM.md` `` — distribución de documentos vía el launcher desktop.
 - `scripts/export-docs.js` — script de exportación.
+
+_Última revisión: 2027-01-02._

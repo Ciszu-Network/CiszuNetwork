@@ -1,8 +1,8 @@
 ﻿# GEOGRAPHIC_CONTEXT_PROTOCOLS — Contexto geográfico (Falcón, Venezuela)
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: GEOGRAPHIC_CONTEXT_PROTOCOLS_V2.0.0_2026_08_13_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: GEOGRAPHIC_CONTEXT_PROTOCOLS_V2.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: contexto geográfico de operación de Ciszuko Network (Falcón, Venezuela):
 > ubicación, implicaciones fiscales/pagos/conectividad, zona horaria y ventajas.
@@ -224,5 +224,5 @@ municipales/estadales. Los cambios de mayor impacto (pagos, legal, VPS) deben
 reflejarse también en `PAYMENTS_SYSTEM.md`, `COMPANY_REGISTRATION_PLAN.md` y
 `REMOTE_CONTROL_SYSTEM.md`.
 
-_Última revisión: 10 nov 2026._ Relacionado: `HISTORICAL_CONTEXT_PROTOCOLS.md`,
+_Última revisión: 2027-01-02._ Relacionado: `HISTORICAL_CONTEXT_PROTOCOLS.md`,
 `TARGET_AUDIENCE_PROTOCOLS.md`, `SCHEDULE_PROTOCOLS.md`, `PAYMENTS_SYSTEM.md`.

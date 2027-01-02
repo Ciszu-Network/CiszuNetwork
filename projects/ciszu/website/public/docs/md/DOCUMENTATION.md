@@ -1,195 +1,148 @@
 CISZU NETWORK - DOCUMENTACIÓN OFICIAL
 Nombre: DOCUMENTATION
-Versión: 2.1.0
-Actualización: 2026-08-01
-Identificador: DOCUMENTATION_V2.1.0_2026_08_01_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: DOCUMENTATION_V2.0.1_2027_01_02_ciszunetwork
 
 ---
-
 
 CENTRO DE DOCUMENTACIÓN / DOCUMENTATION CENTER
 
 [ESPAÑOL]
-
-Ciszu Network mantiene un sistema de documentación completo y estandarizado para todos sus proyectos. Este documento describe la estructura,formatos y propósitos de cada componente documental.
+Ciszu Network mantiene un sistema de documentación estandarizado para todos sus proyectos. Cada documento público se publica en TXT, MD, DOCX y PDF, y cada proyecto conserva documentación técnica en docs/documentation.
 
 ESTRUCTURA DEL MONOREPO
-
-El monorepo está organizado con pnpm workspaces y Turborepo:
-
-projects/                    # Aplicaciones del network
-  website/               # CiszuNetwork Page (Next.js 15)
-  ciszukoantony/
-    website/             # Portfolio personal (Next.js 15)
-  muzicmania/
-    website/             # Juego musical (Next.js 15)
-    launcher/            # Aplicación de escritorio (Tauri 2)
-    mobile/              # Placeholder para versión móvil
-  ciszubot/
-    website/             # Landing page del bot (Next.js 15)
-    discord/             # Bot de Discord (Node.js + Discord.js)
-packages/
-  cdn/                   # Asset resolver @ciszunetwork/cdn
-scripts/                 # Scripts raíz de automatización
-docs/                    # Documentación global
-ciszugamens/             # Comunidad gaming (standalone)
-ciszukoantony/           # Marca personal (standalone)
-content/                 # Assets multimedia maestros
+projects/
+  ciszu/website/                    # Portal principal (Next.js 15)
+  ciszukoantony/website/            # Portfolio personal (Next.js 15)
+  ciszugames/muzicmania/            # Juego web, launcher Tauri, móvil Android
+  ciszubot/website/ y discord-bot/  # Landing + bot Discord.js
+  ciszugamens/                      # Comunidad gaming (reglas y assets)
+  ciszumods/                        # Mods/plugins (Ciszu DRSV)
+  ciszupy/                          # CLI y librería Python
+  ciszuai/                          # Permisos de modelos Gemini
+packages/                           # ui, cdn, db, utils, email, payments
+services/supabase/                  # Migraciones y backend
+scripts/                            # Automatización y pipeline documental
+docs/                               # Documentación global del monorepo
 
 PIPELINE DE DOCUMENTACIÓN
+TXT (fuente de verdad) → MD (markdown) → DOCX (Word) → PDF (distribución)
 
-Cada proyecto sigue el mismo pipeline de formatos:
-  TXT (fuente de verdad) → MD (markdown) → DOCX (Word) → PDF (distribución)
+Scripts:
+- scripts/txt2md.js: convierte TXT → MD
+- scripts/md2office.js: MD → DOCX con Pandoc
+- scripts/txt2pdf.py: MD → PDF con ReportLab
+- scripts/sync-public-docs.js: sincroniza docs/ → public/docs/ de cada web
 
-Scripts disponibles:
-- scripts/txt2md.js: Convierte TXT → MD
-- scripts/md2office.js: Convierte MD → DOCX (usa Pandoc)
-- scripts/txt2pdf.py: Convierte MD → PDF (usa Reportlab)
-- scripts/docx2pdf.ps1: Convierte DOCX → PDF (Word COM)
+ESTRUCTURA POR PROYECTO
+[proyecto]/docs/
+  documentation/    # Documentación técnica y de sistemas (Markdown)
+  txt/              # Documentos públicos fuente
+  md/               # Markdown generado
+  docx/             # Word generado
+  pdf/              # PDF generado
+  backups/          # Copias de seguridad (si aplica)
 
-ESTRUCTURA DE DOCUMENTACIÓN POR PROYECTO
+Mirrors:
+- projects/ciszu/website/public/docs
+- projects/ciszukoantony/website/public/docs
+- projects/ciszubot/website/public/docs y discord-bot/public/docs
+- projects/ciszugames/muzicmania/{website,launcher,mobile}/public/docs
 
-[proyecto]/
-└── docs/
-    ├── documentation/    # Documentación técnica para IA (Markdown)
-    ├── txt/        # Documentos fuente en texto plano
-    ├── md/         # Documentos en formato Markdown
-    ├── docx/       # Documentos de Microsoft Word
-    ├── pdf/        # Documentos en PDF
-    ├── backups/    # Copias de seguridad
-    └── xlsx/       # Plantillas (solo si aplica)
+DOCUMENTOS PÚBLICOS ESTÁNDAR
+General: ABOUT, CATALOGO, CHANGELOG, CONTACT, CREDITS, DOCUMENTATION, TEAM
+Soporte: FAQ, HELP, SUPPORT
+Legal: GUIDELINES, LICENSE, POLICY, RULES, SECURITY, TERMS_AND_CONDITIONS
+Especiales: ACTA, FORUM, INFORMATION, LEADERBOARD, LIBRARY, README, STATS
 
-Además, cada website tiene en su carpeta public/:
-  public/docs/       # Documentación pública descargable
+DOCUMENTACIÓN TÉCNICA (2027)
+- 212 documentos Markdown en 7 proyectos: ciszu (125), muzicmania (22), ciszugamens (16), ciszubot (15), ciszukoantony (14), ciszupy (14), ciszuai (2).
+- Cabecera estándar (Versión, Actualización, Identificador, Definición) y cierre con última revisión y documentos relacionados.
+- Contenido vivo: PROJECT_STATE, PROJECT_HISTORY, STATUS_SYSTEM y PROJECTS_SYSTEM actualizados con hitos de 2027.
+- Documentación sensible de autenticación/criptografía se mantiene fuera del repositorio público.
 
-DOCUMENTOS ESTÁNDAR (22 tipos)
-
-Cada proyecto puede tener un subconjunto de estos documentos:
-
-Información General:
-  ABOUT, CATALOGO, CHANGELOG, CONTACT, CREDITS, DOCUMENTATION, TEAM
-
-Soporte y Ayuda:
-  FAQ, HELP, SUPPORT
-
-Normas y Legal:
-  GUIDELINES, LICENSE, POLICY, RULES, SECURITY, TERMS_AND_CONDITIONS
-
-Especiales por Proyecto:
-  ACTA, FORUM, INFORMATION, LEADERBOARD, LIBRARY, MOD_GUIDELINES, README, STATS
-
-ARCHIVOS ESPECIALES (composición manual)
-Los siguientes documentos tienen composición especial en formato Word/PDF
-que no puede automatizarse. Solo sus versiones TXT y MD pueden modificarse
-mediante scripts:
-  - GUIDELINES.docx, GUIDELINES.pdf
-  - RULES.docx, RULES.pdf
-  - ACTA.docx, ACTA.pdf
-
-ESTÁNDARES DE FORMATEO (DOCX/PDF)
-- Tipografía: Arial 11pt o 12pt
-- Encabezados con bloque de metadatos oficial
-- Identificador único por documento y versión
-- Formato bilingüe (ES/EN) en todos los documentos
-- Numeración de páginas en PDF
-
-IA_DOCS (Documentación para Agentes de IA)
-Cada proyecto tiene documentation/ con la siguiente estructura estándar:
-  ARCHITECTURE.md, STACK_SYSTEM.md, WORKFLOW_SYSTEM.md, PROJECT_STATE.md,
-  PROJECT_HISTORY.md, TODO.md, BRAND_PLAN.md, README.md
-
-- SECURITY_PROTOCOLS.md: Protocolos de seguridad (RLS, secretos, rate limit, CSP)
-- CODE_PRINCIPLES_PROTOCOLS.md: Principios de ingeniería (DRY, KISS, YAGNI, SOLID)
-- DOCUMENTATION_SYSTEM.md: Reglas del sistema de documentación (estándar)
-
-El proyecto de referencia para la documentación es ciszu (62 archivos).
+DOCUMENTOS MANUALES
+ACTA, GUIDELINES y RULES conservan composición manual en DOCX/PDF para preservar su formato legal; se actualizan sus fuentes TXT y MD y se conservan los binarios manuales.
 
 CDN Y ASSETS
-- Los assets multimedia se sirven desde Supabase Storage (bucket ciszu-assets)
-- Los SVGs críticos están en shared/icons/svg/ (outline, filled, flags)
-- El resolver de assets está en packages/cdn/index.ts
-- Subida de assets: pnpm cdn:upload (requiere SUPABASE_SERVICE_ROLE_KEY)
-- Sin fallback offline: los assets se sirven vía resolver/CDN (NEXT_PUBLIC_CDN_URL); copy-assets.js ELIMINADO (11 ago 2026)
+- Assets multimedia en Supabase Storage (bucket ciszu-cdn).
+- Resolver en packages/cdn; iconos compartidos y variantes de formato (avif/webp/opus).
+- Sin fallback offline en public/: todo se sirve vía resolver/CDN.
 
 CI/CD
-- CI: .github/workflows/ci.yml — Lint only (matrix sobre proyectos)
-- Deploy: 4 workflows individuales para cada website
-- Plataforma: Vercel (vercel pull → vercel build → vercel deploy)
-- Trigger: push a main/master con cambios en rutas específicas
+- CI y seguridad: GitHub Actions (lint, typecheck, tests, CodeQL, gitleaks, semgrep).
+- Deploy: 4 workflows a Cloudflare Workers + fachada Cloudflare Pages FreeDomain.
+- Respaldo: Vercel pausado; Netlify registrado como PaaS inferior.
+- Trigger: push a main con cambios en rutas específicas y packages/**.
 
 
 ---
 
-
 [ENGLISH]
-
-Ciszu Network maintains a complete and standardized documentation system for all its projects. This document describes the structure, formats, and purposes of each documentation component.
+Ciszu Network maintains a standardized documentation system for all projects. Every public document is published in TXT, MD, DOCX, and PDF, and each project keeps technical documentation in docs/documentation.
 
 MONOREPO STRUCTURE
-
-The monorepo is organized with pnpm workspaces and Turborepo:
-
-projects/                    # Network applications
-  website/               # CiszuNetwork Page (Next.js 15)
-  ciszukoantony/
-    website/             # Personal portfolio (Next.js 15)
-  muzicmania/
-    website/             # Rhythm game (Next.js 15)
-    launcher/            # Desktop application (Tauri 2)
-    mobile/              # Mobile placeholder
-  ciszubot/
-    website/             # Bot landing page (Next.js 15)
-    discord/             # Discord bot (Node.js + Discord.js)
-packages/
-  cdn/                   # Asset resolver @ciszunetwork/cdn
-scripts/                 # Root automation scripts
-docs/                    # Global documentation
-ciszugamens/             # Gaming community (standalone)
-ciszukoantony/           # Personal brand (standalone)
-content/                 # Master media assets
+projects/
+  ciszu/website/                    # Main portal (Next.js 15)
+  ciszukoantony/website/            # Personal portfolio (Next.js 15)
+  ciszugames/muzicmania/            # Web game, Tauri launcher, Android mobile
+  ciszubot/website/ and discord-bot/# Landing + Discord.js bot
+  ciszugamens/                      # Gaming community (rules and assets)
+  ciszumods/                        # Mods/plugins (Ciszu DRSV)
+  ciszupy/                          # Python CLI and library
+  ciszuai/                          # Gemini model permissions
+packages/                           # ui, cdn, db, utils, email, payments
+services/supabase/                  # Migrations and backend
+scripts/                            # Automation and docs pipeline
+docs/                               # Global monorepo documentation
 
 DOCUMENTATION PIPELINE
+TXT (source of truth) → MD (markdown) → DOCX (Word) → PDF (distribution)
 
-Each project follows the same format pipeline:
-  TXT (source of truth) → MD (markdown) → DOCX (Word) → PDF (distribution)
+Scripts:
+- scripts/txt2md.js: TXT → MD
+- scripts/md2office.js: MD → DOCX with Pandoc
+- scripts/txt2pdf.py: MD → PDF with ReportLab
+- scripts/sync-public-docs.js: syncs docs/ → public/docs/ for each website
 
-Available scripts:
-- scripts/txt2md.js: Converts TXT → MD
-- scripts/md2office.js: Converts MD → DOCX (uses Pandoc)
-- scripts/txt2pdf.py: Converts MD → PDF (uses Reportlab)
-- scripts/docx2pdf.ps1: Converts DOCX → PDF (Word COM)
+PER-PROJECT STRUCTURE
+[project]/docs/
+  documentation/    # Technical and system documentation (Markdown)
+  txt/              # Public source documents
+  md/               # Generated Markdown
+  docx/             # Generated Word
+  pdf/              # Generated PDF
+  backups/          # Backups (when applicable)
 
-STANDARD DOCUMENTS (22 types)
+Mirrors:
+- projects/ciszu/website/public/docs
+- projects/ciszukoantony/website/public/docs
+- projects/ciszubot/website/public/docs and discord-bot/public/docs
+- projects/ciszugames/muzicmania/{website,launcher,mobile}/public/docs
 
-Each project may have a subset of these documents:
+STANDARD PUBLIC DOCUMENTS
+General: ABOUT, CATALOGO, CHANGELOG, CONTACT, CREDITS, DOCUMENTATION, TEAM
+Support: FAQ, HELP, SUPPORT
+Legal: GUIDELINES, LICENSE, POLICY, RULES, SECURITY, TERMS_AND_CONDITIONS
+Special: ACTA, FORUM, INFORMATION, LEADERBOARD, LIBRARY, README, STATS
 
-General Information:
-  ABOUT, CATALOGO, CHANGELOG, CONTACT, CREDITS, DOCUMENTATION, TEAM
+TECHNICAL DOCUMENTATION (2027)
+- 212 Markdown documents across 7 projects: ciszu (125), muzicmania (22), ciszugamens (16), ciszubot (15), ciszukoantony (14), ciszupy (14), ciszuai (2).
+- Standard header (Version, Update, Identifier, Definition) and closing with last review and related documents.
+- Living content: PROJECT_STATE, PROJECT_HISTORY, STATUS_SYSTEM, and PROJECTS_SYSTEM updated with 2027 milestones.
+- Sensitive auth/crypto documentation remains outside the public repository.
 
-Support and Help:
-  FAQ, HELP, SUPPORT
+MANUAL DOCUMENTS
+ACTA, GUIDELINES, and RULES keep manual DOCX/PDF composition to preserve their legal layout; TXT and MD sources are updated while manual binaries are preserved.
 
-Norms and Legal:
-  GUIDELINES, LICENSE, POLICY, RULES, SECURITY, TERMS_AND_CONDITIONS
+CDN AND ASSETS
+- Multimedia assets in Supabase Storage (ciszu-cdn bucket).
+- Resolver in packages/cdn; shared icons and format variants (avif/webp/opus).
+- No offline fallback in public/: everything is served through the resolver/CDN.
 
-Project-Specific:
-  ACTA, FORUM, INFORMATION, LEADERBOARD, LIBRARY, MOD_GUIDELINES, README, STATS
-
-SPECIAL FILES (manual composition only)
-The following documents have special composition in Word/PDF format
-that cannot be automated. Only their TXT and MD versions can be modified
-via scripts:
-  - GUIDELINES.docx, GUIDELINES.pdf
-  - RULES.docx, RULES.pdf
-  - ACTA.docx, ACTA.pdf
-
-IA_DOCS (Documentation for AI Agents)
-Each project has documentation/ with the following standard structure:
-  ARCHITECTURE.md, STACK_SYSTEM.md, WORKFLOW_SYSTEM.md, PROJECT_STATE.md,
-  PROJECT_HISTORY.md, TODO.md, BRAND_PLAN.md, README.md
-
-- SECURITY_PROTOCOLS.md: Security protocols (RLS, secrets, rate limit, CSP)
-- CODE_PRINCIPLES_PROTOCOLS.md: Engineering principles (DRY, KISS, YAGNI, SOLID)
-- DOCUMENTATION_SYSTEM.md: Documentation system rules (standard)
-
-The reference project for documentation is ciszu (62 files).
+CI/CD
+- CI and security: GitHub Actions (lint, typecheck, tests, CodeQL, gitleaks, semgrep).
+- Deploy: 4 workflows to Cloudflare Workers + FreeDomain Cloudflare Pages facade.
+- Backup: Vercel paused; Netlify registered as lower-tier PaaS.
+- Trigger: push to main with changes in specific paths and packages/**.

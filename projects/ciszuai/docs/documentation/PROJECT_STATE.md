@@ -1,8 +1,8 @@
 # PROJECT_STATE — Estado de CiszuAI
 
-Versión: 1.0.0
-Actualización: 2026-10-23
-Identificador: PROJECT_STATE_V1.0.0_2026_10_02_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: PROJECT_STATE_V1.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: estado actual del proyecto **CiszuAI** (capa de inteligencia artificial del
 > ecosistema Ciszu Network: permisos de modelos Gemini para los agentes/IA de Ciszuko
@@ -14,6 +14,10 @@ CiszuAI **no es una website**. Es la **capa de permisos de modelos de IA** (Goog
 que habilita a los agentes del ecosistema (opencode/Kilo/Freebuff, etc.) a usar los modelos
 LLM. Vive en el proyecto GCP **`gen-lang-client-0885445248`** (projectId `gen-lang-client-0885445248`,
 nombre visual *CiszuAI*), no en un proyecto Vercel.
+
+## Actualización 2027 (2 ene 2027)
+
+- Revisión documental a 2027: `PROJECT_STATE.md` y `PROJECT_HISTORY.md` actualizados; el proyecto GCP activo sigue siendo `gen-lang-client-0885445248` (capa de permisos Gemini para los agentes del ecosistema).
 
 ## Estado actual
 
@@ -45,4 +49,4 @@ nombre visual *CiszuAI*), no en un proyecto Vercel.
 
 ---
 
-_Última revisión: 23 oct 2026._ Relacionados: `PROJECT_HISTORY.md` · `MODELS_LLM_SYSTEM.md` (ciszu) · `MODELS_SKILLS_SYSTEM.md` (ciszu).
+_Última revisión: 2027-01-02._ Relacionados: `PROJECT_HISTORY.md` · `MODELS_LLM_SYSTEM.md` (ciszu) · `MODELS_SKILLS_SYSTEM.md` (ciszu).

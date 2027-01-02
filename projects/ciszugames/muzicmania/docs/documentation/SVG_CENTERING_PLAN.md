@@ -1,8 +1,8 @@
 # SVG_CENTERING_PLAN — Plan de Centrado de Iconos SVG (MuzicMania)
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: SVG_CENTERING_PLAN_V1.0.0_2026_08_14_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: SVG_CENTERING_PLAN_V1.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: plan del patrón CSS para centrar iconos SVG con `<use>` dentro de
 > contenedores circulares, badges y headers. Documenta el problema recurrente de desalineación
@@ -282,3 +282,5 @@ suficiente y evita comportamientos de competición.
 
 - `` `ICON_SYSTEM.md` `` — sistema de sprites e iconos del juego.
 - `` `STYLES_SYSTEM.md` `` (ver ciszu) — estándares de estilos del ecosistema.
+
+_Última revisión: 2027-01-02._

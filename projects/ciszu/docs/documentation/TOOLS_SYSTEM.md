@@ -1,8 +1,8 @@
 # TOOLS_SYSTEM — Herramientas de Desarrollo, Productividad y Creatividad
 
-Versión: 3.0.0
-Actualización: 2026-11-10
-Identificador: TOOLS_SYSTEM_V3.0.0_2026_09_05_ciszunetwork
+Versión: 3.0.1
+Actualización: 2027-01-02
+Identificador: TOOLS_SYSTEM_V3.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: sistema de herramientas del ecosistema: desarrollo (DBeaver, dbvr, Bruno, Fork),
 > productividad/creatividad (Figma, Canva, Miro, Todoist, Slack, ChatGPT, Gemini) y reglas de uso
@@ -385,6 +385,6 @@ node scripts/generate-erd.js services/supabase/seeds/seed.sql -o services/supaba
 | Bruno CLI no encontrado | `pnpm setup` + `PNPM_HOME` en PATH |
 | DBeaver no ve la conexión | Refrescar; comparte workspace con dbvr |
 
-_Última revisión: 10 nov 2026._ Relacionado: `DB_SYSTEM.md`, `GLOBAL_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `DB_SYSTEM.md`, `GLOBAL_SYSTEM.md`,
 `FULL_STACK_SYSTEM.md`, `KNOWLEDGE_SYSTEM.md`, `STATUS_SYSTEM.md`, `CIBERSECURITY_SYSTEM.md`,
 `ONLINE_SERVICES_SYSTEM.md`, `MODELS_LLM_SYSTEM.md`, `UI_COMPONENTS_SYSTEM.md`, `PACKAGES_SYSTEM.md`.

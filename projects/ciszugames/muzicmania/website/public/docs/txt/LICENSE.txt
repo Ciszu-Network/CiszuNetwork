@@ -1,10 +1,9 @@
 ﻿MUZICMANIA - DOCUMENTACIÓN OFICIAL
 Nombre: LICENSE
-Versión: 3.0.0
-Actualización: 2026-11-25
-Identificador: LICENSE_V3.0.0_2026_11_25_muzicmania
-------------------------------------------------------------
-
+Versión: 3.0.1
+Actualización: 2027-01-02
+Identificador: LICENSE_V3.0.1_2027_01_02_muzicmania
+--------------------------------------------------------------------------------
 LICENCIA / LICENSE
 
 MuzicMania es software libre y de código abierto bajo la Licencia MIT.

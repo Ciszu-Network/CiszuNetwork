@@ -1,11 +1,10 @@
 CISZU NETWORK - DOCUMENTACIÓN OFICIAL
 Nombre: RULES
-Versión: 1.0.0
-Actualización: 2026-07-28
-Identificador: RULES_V1.0.0_2026_07_28_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: RULES_V1.0.1_2027_01_02_ciszunetwork
 
 ---
-
 
 REGLAS / RULES
 
@@ -37,7 +36,6 @@ REGLAS GENERALES DE CISZU NETWORK
 
 
 ---
-
 
 [ENGLISH]
 

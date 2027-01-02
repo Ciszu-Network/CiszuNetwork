@@ -1,8 +1,8 @@
 # STACK_SYSTEM — Pila Tecnológica (CiszuBot)
 
-Versión: 1.3.0
-Actualización: 2026-11-10
-Identificador: STACK_SYSTEM_V1.3.0_2026_10_26_ciszunetwork
+Versión: 1.3.1
+Actualización: 2027-01-02
+Identificador: STACK_SYSTEM_V1.3.1_2027_01_02_ciszunetwork
 
 > **Definición**: Documenta la pila tecnológica completa y actual del proyecto CiszuBot por capas (website, bot, base de datos, despliegue y herramientas), con versiones exactas tomadas de los manifiestos del repositorio.
 
@@ -293,3 +293,5 @@ Dependencias de producción: `@ciszunetwork/utils` (workspace), `@discordjs/voic
 - [ ] Sin secretos ni valores inventados.
 
 _Última revisión: 10 nov 2026. Relacionados: ARCHITECTURE.md, WORKFLOW_SYSTEM.md, SECURITY_PROTOCOLS.md (ciszu), MONITORING_SYSTEM.md (ciszu), VPS_PLAN.md (ciszu)._
+
+_Última revisión: 2027-01-02._

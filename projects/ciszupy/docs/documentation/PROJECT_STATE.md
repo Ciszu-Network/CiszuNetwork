@@ -1,52 +1,36 @@
-﻿# PROJECT_STATE — Estado de CiszuBot
+# PROJECT_STATE — Estado de CiszuPy
 
-Versión: 1.1.0
-Actualización: 2026-10-23
-Identificador: PROJECT_STATE_V1.1.0_2026_09_10_ciszunetwork
+Versión: 0.1.2
+Actualización: 2027-01-02
+Identificador: PROJECT_STATE_V0.1.2_2027_01_02_ciszupy
 
-> **Definición**: estado actual del proyecto **CiszuBot** (bot de Discord + landing web +
-> base de datos Supabase): componente, estado y notas. Documento vivo: se actualiza en cada
-> sesión. Solo lo edita Ciszuko Antony.
+> **Definición**: estado actual del paquete Python y CLI **CiszuPy** (herramienta híbrida
+> con Typer, Rich y Keyboard): componente, estado y notas. Documento vivo.
 
-## Estado actual
+## Estado actual (2027)
 
 | Componente | Estado | Notas |
 |---|---|---|
-| Website (Next.js) | ✅ Listo | Landing neon + dashboard OAuth (config por servidor) — 12 rutas, build OK 2 ago 2026 |
-| Bot (Discord.js) | ✅ Listo | v3.2.0 — TypeScript, 72 comandos (slash + prefijo `cz!`), heartbeat Supabase |
-| Comandos | ✅ 72 | 9 categorías: Configuración, Diversión, Economía, Información, Moderación, Música, Niveles, Social, Utilidad |
-| Slash commands JSON | ✅ Listo | `commands.json` (canónico) + `docs/slash-commands.json`/`.md` — regenerables con `scripts/generate-commands.js` |
-| Migración 14 | ✅ Aplicada | 13 tablas en `ciszubot` (guild_configs, wallets, transactions, shop_items, inventory, levels, warns, tickets, giveaways, afk, alliances, discord_users, snipes) |
-| Economía | ✅ | balance/daily/give/gamble/slot/deposit/withdraw/leaderboard/shop/buy (wallets + transactions) |
-| Niveles | ✅ | rank/topxp — XP por mensaje (cooldown 60s), canal de nivel configurable |
-| Música | ✅ | play/skip/queue/stop/loop/pause/resume — @discordjs/voice + play-dl (requiere ffmpeg, ya en Dockerfile) |
-| Tickets | ✅ | setup tickets, botones ticket_create/ticket_close |
-| Bot lists API | ⏳ Pendiente | Código listo (`botlists.ts`, webhook `POST /api/votes` recompensa 500 monedas). Subir a top.gg/DiscordBotList requiere tokens del usuario (`TOP_GG_TOKEN`, `DISCORDBOTLIST_TOKEN`) |
-| Dashboard web | ✅ Build OK | OAuth Discord (cookie HMAC), `/dashboard` + `/dashboard/[guildId]` + API `/api/dashboard/[guildId]`. Requiere registrar callback `https://ciszubot.vercel.app/api/auth/discord/callback` en el Developer Portal |
-| Env vars Vercel | ✅ Añadidas | DISCORD_BOT_TOKEN, DISCORD_CLIENT_ID, SUPABASE_SERVICE_ROLE_KEY, SESSION_SECRET, NEXT_PUBLIC_SITE_URL (producción) |
-| 24/7 hosting | ❌ Pendiente | Ver `VPS_PLAN.md` (ciszu) — recomendación Oracle Free Tier |
-| Documentación | ✅ Completa | Todos los formatos |
-| documentation | ✅ Completo | Archivos con estructura completa |
-| public/docs/ | ✅ Creado | En website/public/docs/ |
-| Shigamens Server Docs | ✅ Incluidas | Reglas y directrices |
-| Stats | ✅ Completo | Página `/stats` leyendo métricas reales desde `ciszubot_stats` (Supabase) |
-| Changelog | ✅ Completo | Página `/changelog` con filtros, búsqueda, orden, paginación y likes con login |
-| Support | ✅ Completo | Página `/support` con sistema de tickets (tabla `ciszubot_tickets`) y AuthWarningModal |
-| Disclaimers | ✅ Actualizado | Soporte de botones de acción (`--action "Texto|URL"` o `--action "OK|close"`) en devcon y componente `DisclaimerStack` |
+| Paquete PyPI/Python | ✅ Publicado | `ciszupy` 0.1.1 (`pyproject.toml`), instalable con `pip install ciszupy` o `pipx install ciszupy` |
+| CLI | ✅ Operativa | Comandos `help`, `helloworldmemetest`, `profesor`, `papa`, `mama` con Typer |
+| Librería | ✅ Importable | Módulo `ciszupy` con entrypoint `ciszupy = ciszupy.main:app` |
+| Salida | ✅ Rich | Colores, estilos y clear screen automático |
+| Hotkeys | ✅ Keyboard | Escucha global de atajos |
+| Requisitos | ✅ Python >=3.10 | Typer >=0.27.2, Rich >=10.0.0, Keyboard >=0.13.5 |
+| Documentación | ✅ Actualizada 2027 | documentation + txt/md/docx/pdf sincronizados |
+| Licencia | ✅ MIT | Atribución a Ciszuko Antony / Ciszu Network |
 
-## Notas técnicas (10 sep 2026)
+## Notas (2 ene 2027)
 
-- Registry soporta arrays y fábricas por archivo (`utils/commandRegistry.ts`).
-- SimulatedMessage ampliado (mentions con users/roles/channels, member con permissions/roles/voice).
-- Limitación conocida: `configService.ts` cachea guild_configs en memoria del bot; cambios desde el dashboard no invalidan la caché hasta reiniciar el bot.
-- `framer-motion` instalado en website para soportar animaciones en changelog y support.
-- Navbar responsive arreglada: overflow resuelto con `overflow-x-hidden`, breakpoints expandidos a 16 niveles.
+- El proyecto se distribuye en `projects/ciszupy/python-package/` y se documenta en `projects/ciszupy/docs/`.
+- La documentación pública se actualizó a 2027 en sus 4 formatos y se regeneró desde las fuentes txt.
+- El paquete mantiene compatibilidad con Python 3.10+ y no requiere servicios externos para sus comandos base.
 
 ## Stack
 
-- **Website**: Next.js 15 + TypeScript + Tailwind 4 + framer-motion
-- **Bot**: Discord.js v14 + TypeScript
-- **Package Manager**: pnpm
-- **Backend**: Supabase (PostgreSQL + Auth + Storage)
+- Python 3.10+ · Typer · Rich · Keyboard · Poetry (`poetry-core`)
+- Documentación: txt → md → docx → pdf
 
-ÚLTIMA ACTUALIZACIÓN: 2026-10-23
+ÚLTIMA ACTUALIZACIÓN: 2027-01-02
+
+_Última revisión: 2027-01-02._ Relacionado: `PROJECT_HISTORY.md`, `ARCHITECTURE.md`, `STACK_SYSTEM.md`.

@@ -1,8 +1,8 @@
 # STATUS_SYSTEM — Estado del Ecosistema CISZU NETWORK
 
-Versión: 2.7.28
-Actualización: 2026-12-30
-Identificador: STATUS_SYSTEM_V2.7.28_2026_12_30_ciszunetwork
+Versión: 2.7.30
+Actualización: 2027-01-02
+Identificador: STATUS_SYSTEM_V2.7.30_2027_01_02_ciszunetwork
 
 > **Definición**: documento operativo de estado del monorepo. Se actualiza al cerrar cada
 > sesión de trabajo. Refleja la foto actual de proyectos, sistemas y scripts.
@@ -79,7 +79,7 @@ Identificador: STATUS_SYSTEM_V2.7.28_2026_12_30_ciszunetwork
 | Storybook `@ciszu/ui` | ✅ Chromatic (builds 1–5, visual) + a11y + addon-vitest + addon-designs (Figma) + themes/dark-mode/tag-badges/Visual Tests/MSW |
 | Testing | ✅ Vitest (171 unit) + Playwright E2E + Storybook (component + a11y + visual) |
 | Backups BD | ✅ Fedora: `pg_dump 18.3` instalado (25 nov 2026); el comando sigue requiriendo credenciales del vault |
-| Ciszubot OAuth dashboard | ⏳ Pendiente registrar callback en Discord Developer Portal |
+| Ciszubot OAuth dashboard | ✅ Operativo en Cloudflare Workers (bot.ciszu.run.place) |
 
 ### Documentación
 
@@ -136,8 +136,8 @@ Multi-formato (TXT/MD/DOCX/PDF) en los 5 proyectos + `documentation/` con los si
 |---|---|---|
 | Push a GitHub | ✅ DNS resuelve github.com y `git ls-remote` funciona (verificado 25 nov 2026) | `GLOBAL_SYSTEM.md` |
 | R2 Cloudflare | Requiere tarjeta → CDN activo = Supabase `ciszu-cdn` | `CDN_SYSTEM.md` |
-| Ciszubot OAuth | Pendiente registrar callback en Discord Developer Portal | `PROJECTS_SYSTEM.md` |
-| Top.gg CiszuBot | Verificación denegada el 13 nov 2026 por el dashboard caído; reintentar cuando Vercel vuelva | `PROJECT_STATE.md` (ciszubot) |
+| Ciszubot OAuth | ✅ Resuelto: dashboard operativo en Cloudflare Workers con callback en Discord Developer Portal | `PROJECTS_SYSTEM.md` |
+| Top.gg CiszuBot | Verificación denegada el 13 nov 2026 por el dashboard caído; reintentar con la web activa en bot.ciszu.run.place | `PROJECT_STATE.md` (ciszubot) |
 | PDF engine | WeasyPrint requiere GTK DLLs no instaladas | `TOOLS_SYSTEM.md` |
 | Word COM | Se cuelga al convertir DOCX→PDF automáticamente | `TOOLS_SYSTEM.md` |
 
@@ -152,10 +152,10 @@ Multi-formato (TXT/MD/DOCX/PDF) en los 5 proyectos + `documentation/` con los si
 
 | Proyecto | Estado | Notas |
 |---|---|---|
-| CiszuNetwork | Pausado temporalmente | Último deploy válido; Vercel en pausa por fair use hasta el 7 dic 2026 |
-| CiszukoAntony | Pausado temporalmente | Último deploy válido; Vercel en pausa por fair use hasta el 7 dic 2026 |
-| MuzicMania | Pausado temporalmente | Juego + app Tauri 2.1.1 (NSIS 2.5.2 en Windows y deb/rpm en Linux); Vercel en pausa hasta el 7 dic 2026 |
-| CiszuBot | Operativo con web pausada | Bot Discord v3.4.0 activo; landing y dashboard caídos por Vercel (HTTP 402). Top.gg denegó la verificación el 13 nov 2026 por el dashboard no disponible |
+| CiszuNetwork | ✅ Activo | Cloudflare Workers + fachada FreeDomain (www.ciszu.run.place); Vercel pausado como respaldo |
+| CiszukoAntony | ✅ Activo | Cloudflare Workers + fachada FreeDomain (antony.ciszu.run.place); Vercel pausado como respaldo |
+| MuzicMania | ✅ Activo | Web 2.1.1 en Cloudflare Workers + launcher 2.6.49 beta multiplataforma + app móvil 1.0.2-beta |
+| CiszuBot | ✅ Activo | Bot v3.20.4 24/7 en Bot-Hosting (179 comandos, 100 slash activos en 13 categorías); web y dashboard OAuth activos en Cloudflare Workers |
 | CDN Supabase | Operativo | `ciszu-cdn`, 7.577 objetos |
 | CI/CD | Operativo | GitHub Actions: CI, CodeQL, DAST, deploy ×4, uptime-watch. **3 runners self-hosted online** (servicios Windows en `E:\actions-runners\CISZU-PC`, `CISZU-PC-2`, `CISZU-PC-3`) desde 15 ago 2026: jobs portables del CI y deploys ×4 en `self-hosted`, sin consumir minutos de la org |
 
@@ -1256,4 +1256,13 @@ _Última revisión: 2 ene 2027._
 - **Perfil y soporte:** `/profile/@ciszukoantony` con pantalla de bloqueo `CZP-…` validada en servidor (secreto `CISZU_PROFILE_PASSWORD` en vault + GitHub secret y binding Cloudflare); contacto/soporte/feedback unificados y estilizados en las 4 webs; ayuda/FAQ actualizadas.
 - **CiszuBot/MuzicMania:** rebuild del bot (idioma, casamiento, preview markdown), stats con creación/edición vía cola del bot + autoguardado + modal de permisos, header corregido, roles REST, contacto/soporte e iconos de dispositivos; validación `pnpm typecheck`, ESLint focalizado, `pnpm test` (476/476), build bot y prueba E2E de testing account verdes; Cloudflare (4 webs) y Bot-Hosting (bundle nuevo, autoPull=false) desplegados y heartbeat activo.
 
-_Última revisión: 2 ene 2027._
+_Última revisión: 2027-01-02._
+
+## Historial — Sesión 2 ene 2027 (Actualización documental 2027 y páginas /information)
+
+- **Páginas /information (4 webs):** integrado el componente compartido `InfoEcosystem2027` en `@ciszu/ui` con variantes por web (ciszunetwork, ciszubot, ciszukoantony, muzicmania), textos ES/EN, estadísticas 2027, tarjetas por proyecto y timeline 2024→2027; añadido al ScrollSpy/índices como «Actualidad 2027». Actualizados stats y roadmaps obsoletos: Ciszu (6 paquetes / 125 docs), Ciszubot (v3.20.4, 179 comandos, 100 slash), MuzicMania (fases 2026/2027 completadas/activas, objetivos) y CiszukoAntony (docs y actualidad).
+- **Documentación técnica:** 212 documentos en `docs/documentation` revisados con cabeceras, versiones, identificadores y cierre `2027-01-02`; `PROJECT_STATE`/`PROJECT_HISTORY` actualizados en todos los proyectos (MuzicMania, CiszuBot, CiszukoAntony, CiszuPy, CiszuGamens, CiszuAI); corregidos identificadores y fechas de cabecera.
+- **Documentación pública:** 99 TXT fuente actualizados con contenido 2027 (Ciszu, CiszuBot, CiszukoAntony, MuzicMania, CiszuPy y reglas de CiszuGamens) y regenerados MD, DOCX y PDF mediante txt2md/pandoc/ReportLab para 89 documentos (ACTA conservado manual; GUIDELINES/RULES conservan su composición manual). Espejos `public/docs` sincronizados en 4 webs, launcher, mobile y `discord-bot/public/docs` (638 archivos), preservando AC3 y extras; limpiados locks `~$*.docx` y temporales.
+- **Validación:** `pnpm typecheck` (UI + 4 webs), ESLint focalizado y `pnpm test` (476/476) verdes; commit y push a `main` con verificación de CI/deploys.
+
+_Última revisión: 2027-01-02._

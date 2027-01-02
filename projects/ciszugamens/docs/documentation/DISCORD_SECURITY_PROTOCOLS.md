@@ -1,8 +1,8 @@
 ﻿# DISCORD_SECURITY_PROTOCOLS — Seguridad del Servidor Discord (CiszuGamens)
 
-Versión: 1.0.0
-Actualización: 2026-10-23
-Identificador: DISCORD_SECURITY_PROTOCOLS_V1.0.0_2026_08_29_ciszugamens
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: DISCORD_SECURITY_PROTOCOLS_V1.0.1_2027_01_02_ciszugamens
 
 > **Definición**: Protocolos de seguridad, moderación y gestión del servidor Discord de CiszuGamens. Complementa `SECURITY_PROTOCOLS.md` (ciszu) con reglas específicas de Discord.
 
@@ -92,4 +92,4 @@ Identificador: DISCORD_SECURITY_PROTOCOLS_V1.0.0_2026_08_29_ciszugamens
 
 ---
 
-_Última revisión: 23 oct 2026._
+_Última revisión: 2027-01-02._

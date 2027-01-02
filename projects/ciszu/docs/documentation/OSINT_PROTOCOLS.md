@@ -1,8 +1,8 @@
 # OSINT_PROTOCOLS — Protocolos de Inteligencia de Código Abierto
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: OSINT_PROTOCOLS_V1.0.0_2026_08_18_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: OSINT_PROTOCOLS_V1.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: protocolos operativos de **OSINT** (Open Source INTelligence) del
 > ecosistema Ciszu Network. Complementa `CIBERSECURITY_SYSTEM.md`: mientras ese doc define
@@ -430,5 +430,5 @@ cabecera (la cuenta no existe). Preset `quick` tarda ~10-15 s por target.
 
 ---
 
-_Última revisión: 10 nov 2026._ Relacionado: `CIBERSECURITY_SYSTEM.md`, `SECURITY_PROTOCOLS.md`,
+_Última revisión: 2027-01-02._ Relacionado: `CIBERSECURITY_SYSTEM.md`, `SECURITY_PROTOCOLS.md`,
 `VAULT_SYSTEM.md`, `TODO.md`.

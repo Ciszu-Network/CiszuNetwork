@@ -1,8 +1,8 @@
 # STAFF_SYSTEM — Sistema de Gestión de Empleados (Ciszu Network)
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: STAFF_SYSTEM_V1.0.0_2026_08_25_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: STAFF_SYSTEM_V1.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: sistema que gestiona la **documentación y organización real de los empleados**
 > de Ciszu Network: estructura de carpetas en `archives/staff/`, fuente de verdad en
@@ -305,7 +305,7 @@ en cada uso de la consola.
 
 ---
 
-_Última revisión: 10 nov 2026._ Relacionado: `EMPLOYEES_SYSTEM.md`, `ORGANIZATIONAL_SCALABILITY_PLAN.md`, `BUSINESS_SYSTEM.md`.
+_Última revisión: 2027-01-02._ Relacionado: `EMPLOYEES_SYSTEM.md`, `ORGANIZATIONAL_SCALABILITY_PLAN.md`, `BUSINESS_SYSTEM.md`.
 
 ## Autoridad en DB (09 oct 2026)
 

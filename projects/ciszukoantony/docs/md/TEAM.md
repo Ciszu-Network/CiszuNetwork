@@ -1,56 +1,46 @@
 CISZUKO ANTONY - DOCUMENTACIÓN OFICIAL
 Nombre: TEAM
-Versión: 2.0.0
-Actualización: 2026-07-28
-Identificador: TEAM_V2.0.0_2026_07_28_ciszukoantony
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: TEAM_V2.0.1_2027_01_02_ciszukoantony
 
 ---
-
 
 EQUIPO / TEAM
 
 [ESPAÑOL]
+Ciszuko Antony es el portfolio personal de Francisco García (Ciszuko Antony), fundador y desarrollador principal de Ciszu Network.
 
-MIEMBRO ÚNICO:
-- Ciszuko Antony (Francisco Garcia)
-  - Rol: CEO & Fundador de Ciszu Network
-  - Desarrollador full-stack, diseñador, creador de contenido
-  - 3+ años de experiencia
+EQUIPO:
+- Francisco García (Ciszuko Antony) — Creador, dirección creativa, diseño y desarrollo.
+- Comunidad de Ciszu Network — Beta testing, feedback y soporte comunitario.
 
-PROYECTOS A CARGO:
-- MuzicMania — Juego musical (Next.js + Tauri)
-- Ciszubot — Bot de Discord
-- Ciszuko CLI — Herramienta de automatización
-- CiszuNetwork Page — Portal principal
+ÁREAS:
+- Diseño de marca, identidad visual y sistema de iconos.
+- Desarrollo web (Next.js 15, React 19, Tailwind CSS v4, Framer Motion).
+- Documentación multi-formato y contenidos.
+- Seguridad y cuenta CISZU ID.
 
-STACK PERSONAL:
-- Frontend: Next.js, React, TypeScript, Tailwind CSS
-- Backend: Node.js, Supabase, Express
-- Desktop: Tauri 2
-- Bots: Discord.js
-- Diseño: Figma, Illustrator
+CONTACTO:
+- Email: ciszunetwork@outlook.com
+- GitHub: github.com/Ciszu-Network
 
 
 ---
 
-
 [ENGLISH]
+Ciszuko Antony is the personal portfolio of Francisco García (Ciszuko Antony), founder and lead developer of Ciszu Network.
 
-SOLE MEMBER:
-- Ciszuko Antony (Francisco Garcia)
-  - Role: CEO & Founder of Ciszu Network
-  - Full-stack developer, designer, content creator
-  - 3+ years of experience
+TEAM:
+- Francisco García (Ciszuko Antony) — Creator, creative direction, design, and development.
+- Ciszu Network community — Beta testing, feedback, and community support.
 
-PROJECTS IN CHARGE:
-- MuzicMania — Rhythm game (Next.js + Tauri)
-- Ciszubot — Discord bot
-- Ciszuko CLI — Automation tool
-- CiszuNetwork Page — Main portal
+AREAS:
+- Brand design, visual identity, and icon system.
+- Web development (Next.js 15, React 19, Tailwind CSS v4, Framer Motion).
+- Multi-format documentation and content.
+- Security and CISZU ID account.
 
-PERSONAL STACK:
-- Frontend: Next.js, React, TypeScript, Tailwind CSS
-- Backend: Node.js, Supabase, Express
-- Desktop: Tauri 2
-- Bots: Discord.js
-- Design: Figma, Illustrator
+CONTACT:
+- Email: ciszunetwork@outlook.com
+- GitHub: github.com/Ciszu-Network

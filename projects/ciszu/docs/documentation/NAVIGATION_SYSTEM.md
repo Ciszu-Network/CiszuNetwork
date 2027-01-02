@@ -1,5 +1,9 @@
 # NAVIGATION_SYSTEM — Header y páginas de información
 
+Versión: 1.1.0
+Actualización: 2027-01-02
+Identificador: NAVIGATION_SYSTEM_V1.1.0_2027_01_02_ciszunetwork
+
 Cómo se reparte la navegación en las 4 webs y por qué. Aplica a `ciszu`,
 `ciszubot`, `ciszukoantony` y `muzicmania`.
 
@@ -114,4 +118,4 @@ subárbol, no rompe la UI. Se arregla cargando AdSense con `next/script`
 `strategy="afterInteractive"` (dejando el script estático solo para la
 verificación de Google), y queda como tarea aparte.
 
-_Última revisión: 10 nov 2026._ Relacionado: `FRONTEND_SYSTEM.md`, `GLOBAL_COMPONENTS_SYSTEM.md`.
+_Última revisión: 2027-01-02._ Relacionado: `FRONTEND_SYSTEM.md`, `GLOBAL_COMPONENTS_SYSTEM.md`.

@@ -1,8 +1,8 @@
 ﻿# STACK_SYSTEM — Pila Tecnológica (CiszuGamens)
 
-Versión: 1.0.0
-Actualización: 2026-10-23
-Identificador: STACK_SYSTEM_V1.0.0_2026_08_29_ciszugamens
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: STACK_SYSTEM_V1.0.1_2027_01_02_ciszugamens
 
 > **Definición**: Pila tecnológica completa del proyecto CiszuGamens por capas, versiones y criterios de selección.
 >
@@ -83,4 +83,4 @@ pnpm cdn:upload                          # Sube assets a CDN
 
 ---
 
-_Última revisión: 23 oct 2026._
+_Última revisión: 2027-01-02._

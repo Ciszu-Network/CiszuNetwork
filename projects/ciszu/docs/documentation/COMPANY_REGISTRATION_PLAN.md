@@ -1,8 +1,8 @@
 # Plan de Registro Legal — Ciszu Network (Venezuela)
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: COMPANY_REGISTRATION_PLAN_V2.0.0_2026_08_13_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: COMPANY_REGISTRATION_PLAN_V2.0.1_2027_01_02_ciszunetwork
 
 **Documento maestro — 10 ago 2026**. Plan por fases para formalizar **Ciszu Network** como
 negocio real en Venezuela, escalando desde $0 (hoy) hasta empresa formal y con proyección
@@ -204,3 +204,5 @@ Detalle completo y costes reales: `INTERNATIONAL_LLC_PLAN.md`.
 - `plantillas/` — acta constitutiva S.R.L., solicitud FM-02, declaración jurada de uso,
   reserva de nombre y checklist por fases (formato MD + PDF).
 - `DOMAINS_SYSTEM.md` — plan de dominios propios (complementario).
+
+_Última revisión: 2027-01-02._

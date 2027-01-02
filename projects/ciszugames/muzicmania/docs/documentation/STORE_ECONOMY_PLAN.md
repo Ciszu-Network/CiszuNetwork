@@ -1,8 +1,8 @@
 # STORE_ECONOMY_PLAN — Tienda, Beatz y economía de MuzicMania
 
 **Versión:** 1.3.0
-**Actualización:** 2026-12-27
-**Identificador:** STORE_ECONOMY_PLAN_V1.3.0_2026_12_27_muzicmania
+**Actualización:** 2027-01-02
+**Identificador:** STORE_ECONOMY_PLAN_V1.3.0_2027_01_02_muzicmania
 **Definición:** diseño de la tienda, la moneda virtual cerrada Beatz (Beatz), el ledger de movimientos, las compras con proveedor, las recompensas, los regalos, las donaciones a creadores y el programa de creadores de MuzicMania.
 
 **Estado (16 dic 2026):** fases 1–3 implementadas y desplegadas (wallet/ledger, tienda, paquetes, cosméticos, login diario, tareas, XP, regalos, donaciones internas y códigos de creador); la tienda opera con cobro cripto NOWPayments activo y 6 paquetes habilitados; tarjetas y PayPal (fase 4) siguen bloqueados por flags hasta proveedor aprobado. Las suscripciones Premium de MuzicMania tienen UI informativa sin checkout recurrente activo. Estado operativo completo en `MONETIZATION_MODELS_SYSTEM.md`.
@@ -602,4 +602,4 @@ Migración local aplicada: `20261227000003_muzicmania_store_cart_creators.sql`. 
 
 ---
 
-_Última revisión: 27 dic 2026. Twangies 2.0 implementada (incluye página `/cart` y listas sociales en inventario): precios en 9, promoción visual +35 %, acumulables con modal de cantidad, carrito con AutoCartPay/memoria, pedidos de tienda en Facturación, favoritos/guardados/deseados, creadores por artículo y modal de saldo insuficiente. Fases 1–3 y 4 (tarjetas/PayPal) siguen según el estado de monetización._
+_Última revisión: 2027-01-02._

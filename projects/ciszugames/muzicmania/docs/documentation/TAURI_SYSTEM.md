@@ -1,8 +1,8 @@
 # TAURI_SYSTEM — Sistema de Integración Desktop Tauri (MuzicMania)
 
-Versión: 1.1.0
-Actualización: 2026-11-14
-Identificador: TAURI_SYSTEM_V1.1.0_2026_11_14_ciszunetwork
+Versión: 1.1.1
+Actualización: 2027-01-02
+Identificador: TAURI_SYSTEM_V1.1.1_2027_01_02_ciszunetwork
 
 > **Definición**: sistema que documenta la integración de **MuzicMania PC Edition**, la
 > aplicación de escritorio nativa para Windows construida con **Tauri v2** que envuelve la
@@ -425,3 +425,5 @@ En `launcher/src-tauri/` dentro del proyecto MuzicMania.
 - `` `DOC_EXPORT_PROTOCOLS.md` `` — exportación de la documentación oficial del juego.
 - `launcher/src-tauri/` — código fuente de la integración.
 - `launcher/build-installer.ps1` — build y publicación del instalador.
+
+_Última revisión: 2027-01-02._

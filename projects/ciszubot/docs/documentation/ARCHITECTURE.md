@@ -1,8 +1,8 @@
 ﻿# ARCHITECTURE — Arquitectura del Sistema (CiszuBot)
 
-Versión: 1.3.0
-Actualización: 2026-11-10
-Identificador: ARCHITECTURE_V1.3.0_2026_10_26_ciszunetwork
+Versión: 1.3.1
+Actualización: 2027-01-02
+Identificador: ARCHITECTURE_V1.3.1_2027_01_02_ciszunetwork
 
 > **Definición**: Documenta la arquitectura real y actual del proyecto CiszuBot: estructura del monorepo, componentes (website Next.js + bot Discord.js en TypeScript + base de datos Supabase), flujos de datos, despliegue y decisiones de diseño.
 
@@ -25,7 +25,7 @@ Identificador: ARCHITECTURE_V1.3.0_2026_10_26_ciszunetwork
 
 CiszuBot es un bot de Discord en español perteneciente al ecosistema **Ciszu Network**. El proyecto está compuesto por tres piezas principales que conviven en el monorepo:
 
-- **Bot de Discord** (`projects/ciszubot/discord-bot/`): implementado en **TypeScript** con **Discord.js v14**, versión **v3.4.0**, con **162 comandos** (slash + prefijo `cz!`) repartidos en **13 categorías**, incluido el subsistema +18 opt-in.
+- **Bot de Discord** (`projects/ciszubot/discord-bot/`): implementado en **TypeScript** con **Discord.js v14**, versión **v3.4.0**, con **179 comandos** (slash + prefijo `cz!`) repartidos en **13 categorías**, incluido el subsistema +18 opt-in.
 - **Website** (`projects/ciszubot/website/`): landing page Next.js 15 con **dashboard de administración por OAuth de Discord** y **estado del bot en vivo**.
 - **Base de datos** (Supabase): schema dedicado **`ciszubot`** con **13 tablas** (economía, niveles, tickets, warns, snipes, etc.) y la tabla pública **`ciszubot.bot_status`** para el heartbeat de estado.
 
@@ -51,7 +51,7 @@ projects/ciszubot/
 │       │   └── terminos/    # Términos de uso
 │       ├── components/      # Componentes compartidos
 │       ├── config/          # Configuración de la web
-│       ├── data/            # commands.ts (catálogo de 162 comandos)
+│       ├── data/            # commands.ts (catálogo de 179 comandos)
 │       ├── lib/             # Utilidades server/client
 │       ├── middleware.ts    # Cabeceras de seguridad + CSP
 │       ├── instrumentation.ts / instrumentation-client.ts  # Sentry
@@ -113,7 +113,7 @@ projects/ciszubot/
 | `MessageContent` | Leer contenido de mensajes (XP, AFK, snipe) |
 | `GuildMembers` | Bienvenidas, autoroles, contadores |
 
-**Categorías de comandos (162 comandos, 13 categorías):**
+**Categorías de comandos (179 comandos, 13 categorías):**
 
 | Categoría | Descripción | Ejemplos |
 | --- | --- | --- |
@@ -176,7 +176,7 @@ Rutas principales:
 | Ruta | Propósito |
 | --- | --- |
 | `/` | Landing con información del bot |
-| `/comandos` | Catálogo de los 162 comandos por categoría |
+| `/comandos` | Catálogo de los 179 comandos por categoría |
 | `/estado` | Estado en vivo del bot (lee `bot_status`) |
 | `/dashboard` | Login OAuth Discord → selección de servidores |
 | `/dashboard/[guildId]` | Configuración del bot, encuestas y social feeds (redes sociales) en un servidor |
@@ -379,7 +379,7 @@ Pendiente de definir. Recomendación: **Oracle Cloud Free Tier** (VPS siempre en
 
 ## 11. FAQ
 
-**¿El bot está implementado?** Sí. v3.4.0 en TypeScript con Discord.js v14, 162 comandos en 13 categorías, con persistencia en Supabase y subsistema +18 opt-in.
+**¿El bot está implementado?** Sí. v3.4.0 en TypeScript con Discord.js v14, 179 comandos en 13 categorías, con persistencia en Supabase y subsistema +18 opt-in.
 
 **¿Qué diferencia hay entre prefijo y slash?** El prefijo `cz!` se procesa por `messageCreate`; los slash (`/comando`) por `InteractionCreate`. Ambos reutilizan la misma lógica vía `SimulatedMessage`.
 
@@ -404,4 +404,4 @@ Pendiente de definir. Recomendación: **Oracle Cloud Free Tier** (VPS siempre en
 
 _Última revisión: 10 nov 2026. Relacionados: STACK_SYSTEM.md, WORKFLOW_SYSTEM.md, DISCORD_SECURITY_PROTOCOLS.md, SECURITY_PROTOCOLS.md (ciszu), VPS_PLAN.md (ciszu)._
 
-
+_Última revisión: 2027-01-02._

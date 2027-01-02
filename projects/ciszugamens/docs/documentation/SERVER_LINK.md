@@ -1,8 +1,8 @@
 # SERVER_LINK — Enlace Oficial del Servidor de CiszuGamens
 
-Versión: 1.0.0
-Actualización: 2026-10-23
-Identificador: SERVER_LINK_V1.0.0_2026_09_01_ciszugamens
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: SERVER_LINK_V1.0.1_2027_01_02_ciszugamens
 
 > **Definición**: enlace permanente y oficial de invitación al servidor de Discord de
 > CiszuGamens. Este link **nunca expira** y es la única referencia oficial para
@@ -39,5 +39,5 @@ Discord y siempre redirige a la comunidad.
 
 ---
 
-_Última revisión: 23 oct 2026._ Relacionado: `DISCORD_SECURITY_PROTOCOLS.md`,
+_Última revisión: 2027-01-02._ Relacionado: `DISCORD_SECURITY_PROTOCOLS.md`,
 `DISCORD_SERVER_RULES.md`, `BRAND_PLAN.md`.

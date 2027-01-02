@@ -1,8 +1,8 @@
 # APP_ALTERNATIVES_PLAN — Inventario Windows → alternativas Linux
 
-Versión: 1.0.0
-Actualización: 2026-11-24
-Identificador: APP_ALTERNATIVES_PLAN_V1.0.0_2026_11_24_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: APP_ALTERNATIVES_PLAN_V1.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: inventario de las aplicaciones instaladas en el PC de Ciszuko
 > Antony y su equivalente en Fedora/Linux, con la política de sustitución del
@@ -222,3 +222,5 @@ después con manifiesto propio.
 
 _Última revisión: 24 nov 2026. Relacionados: `LINUX_SYSTEM.md`,
 `TOOLS_SYSTEM.md`, `BRAND_PLAN.md`, `MEDIA_FORMATS_SYSTEM.md`._
+
+_Última revisión: 2027-01-02._

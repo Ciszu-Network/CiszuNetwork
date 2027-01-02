@@ -1,7 +1,7 @@
 # HOSTING_ROADMAP_PLAN — Informe, roadmap y simulación de métricas
 
 **Versión:** 1.3
-**Actualización:** 2026-12-23
+**Actualización:** 2027-01-02
 **Identificador:** HOSTING_ROADMAP_PLAN
 **Definición:** informe estratégico del bloqueo de Vercel Hobby en las 4 webs de Ciszu Network, simulación de métricas con los datos reales del panel, verificación de free tiers y requisitos de tarjeta (dic 2026), comparativa de plataformas, cobertura estimada por servicio, estrategia de dominios/multiproveedor, hobby block legal, decisión y roadmap de recuperación sin gastar dinero.
 
@@ -578,3 +578,5 @@ borrar código ni datos:
 ---
 
 _Última revisión: 18 dic 2026 (v1.1). Simulación basada en métricas reales del panel de Vercel del 17 dic 2026 (10 días de operación); no constituye medición post-despliegue. Free tiers, tarjeta y límites verificados contra documentación oficial el 18 dic 2026; los porcentajes de cobertura son estimaciones de workload, no mediciones. Hobby block activo en las 4 webs; `VERCEL_PAUSED=true`._
+
+_Última revisión: 2027-01-02._

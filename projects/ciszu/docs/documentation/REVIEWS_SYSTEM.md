@@ -1,8 +1,8 @@
 # REVIEWS_SYSTEM — Plataformas de valoración y reputación de Ciszu Network
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: REVIEWS_SYSTEM_V2.0.0_2026_08_13_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: REVIEWS_SYSTEM_V2.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: plataformas de valoración y reputación de los productos públicos del
 > ecosistema (Trustpilot, top.gg, DBL, itch.io, etc.). Complementa a `PAYMENTS_SYSTEM.md`.
@@ -196,5 +196,5 @@ bot en top.gg/DBL y alimentan la economía interna del servidor.
 | `ANALYTICS_SYSTEM.md` | Medir el impacto de reviews en conversión |
 | `ONLINE_SERVICES_SYSTEM.md` | Plataformas y cuentas asociadas |
 
-_Última revisión: 10 nov 2026._ Relacionado: `PAYMENTS_SYSTEM.md`, `MONITORING_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `PAYMENTS_SYSTEM.md`, `MONITORING_SYSTEM.md`,
 `ONLINE_SERVICES_SYSTEM.md`, `BUSINESS_SYSTEM.md`.

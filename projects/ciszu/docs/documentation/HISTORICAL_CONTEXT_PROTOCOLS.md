@@ -1,8 +1,8 @@
 # HISTORICAL_CONTEXT_PROTOCOLS — Contexto histórico y tiempos actuales
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: HISTORICAL_CONTEXT_PROTOCOLS_V2.0.0_2026_08_13_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: HISTORICAL_CONTEXT_PROTOCOLS_V2.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: contexto histórico de Ciszu Network (ago 2026): línea interna del proyecto,
 > contexto tecnológico, económico VE y relevancia para el producto.
@@ -207,5 +207,5 @@ marca definido en `BUSINESS_SYSTEM.md` y los textos oficiales de cada web.
 |---|---|
 | 2026-08-13 | V2.0.0: cabecera estandarizada, ampliación de contexto histórico y tablas |
 
-_Última revisión: 10 nov 2026._ Relacionado: `GEOGRAPHIC_CONTEXT_PROTOCOLS.md`,
+_Última revisión: 2027-01-02._ Relacionado: `GEOGRAPHIC_CONTEXT_PROTOCOLS.md`,
 `BUSINESS_SYSTEM.md`, `COMPANY_REGISTRATION_PLAN.md`, `AGENTS.md`.

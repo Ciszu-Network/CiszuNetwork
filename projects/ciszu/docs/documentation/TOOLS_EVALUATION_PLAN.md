@@ -1,8 +1,8 @@
 # TOOLS_EVALUATION_PLAN — Evaluación de servicios y herramientas candidatas (ago 2026)
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: TOOLS_EVALUATION_PLAN_V1.0.0_2026_08_14_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: TOOLS_EVALUATION_PLAN_V1.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: investigación comparativa de 22 servicios/herramientas candidatas a
 > infraestructura backend/db, evaluando gratuidad (sin tarjeta), solapamiento con el stack
@@ -505,4 +505,4 @@ Estado resueltos: ArkType retirado del cuadro (zod gana por ecosistema, ver §3.
 - Tooling y operación: `TOOLS_SYSTEM.md`, `GLOBAL_SYSTEM.md`.
 - Viabilidad comercial (por qué no contratar clouds de pago aún): `BUSINESS_SYSTEM.md`, `TAX_PLAN.md`, `PAYMENTS_SYSTEM.md`.
 
-_Última revisión: 10 nov 2026._ Relacionado: `FULL_STACK_SYSTEM.md`, `TESTING_SYSTEM.md`, `MONITORING_SYSTEM.md`, `VPS_PLAN.md`, `UI_COMPONENTS_SYSTEM.md`.
+_Última revisión: 2027-01-02._ Relacionado: `FULL_STACK_SYSTEM.md`, `TESTING_SYSTEM.md`, `MONITORING_SYSTEM.md`, `VPS_PLAN.md`, `UI_COMPONENTS_SYSTEM.md`.

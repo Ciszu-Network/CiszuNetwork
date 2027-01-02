@@ -1,6 +1,8 @@
-# FRONTEND_STACK_UPDATE — Actualización de librerías frontend (2026-09-13)
+# FRONTEND_STACK_UPDATE — Actualización de librerías frontend
 
-Identificador: FRONTEND_STACK_UPDATE_V1.0.0_2026_09_13_ciszunetwork
+Versión: 1.1.0
+Actualización: 2027-01-02
+Identificador: FRONTEND_STACK_UPDATE_V1.1.0_2027_01_02_ciszunetwork
 
 > Actualiza el stack de las 4 webs Next.js con librerías nuevas preparadas para uso futuro.
 > Complementa `FULL_STACK_SYSTEM.md`, `FRONTEND_SYSTEM.md`, `STYLES_SYSTEM.md` y `PACKAGES_SYSTEM.md`.
@@ -208,4 +210,4 @@ export function cn(...inputs: ClassValue[]) {
 
 ---
 
-_Última revisión: 10 nov 2026._ Relacionado: `FULL_STACK_SYSTEM.md`, `FRONTEND_SYSTEM.md`, `STYLES_SYSTEM.md`, `PACKAGES_SYSTEM.md`, `PROJECTS_SYSTEM.md`, `STATUS_SYSTEM.md`.
+_Última revisión: 2027-01-02._ Relacionado: `FULL_STACK_SYSTEM.md`, `FRONTEND_SYSTEM.md`, `STYLES_SYSTEM.md`, `PACKAGES_SYSTEM.md`, `PROJECTS_SYSTEM.md`, `STATUS_SYSTEM.md`.

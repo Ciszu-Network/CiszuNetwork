@@ -1,8 +1,8 @@
 # BRAND_PLAN — Plan de Marca Visual del Ecosistema (Ciszu Network)
 
-Versión: 1.0.2
-Actualización: 2026-12-27
-Identificador: BRAND_PLAN_V1.0.2_2026_12_27_ciszunetwork
+Versión: 1.0.3
+Actualización: 2027-01-02
+Identificador: BRAND_PLAN_V1.0.3_2027_01_02_ciszunetwork
 
 > **Definición**: plan de marca **visual** del ecosistema Ciszu Network: diseño de logos
 > (isologos, isotipos, logotipos, imagotipos), paleta, tipografía, multimedia (banners,
@@ -244,5 +244,5 @@ detalla en su propio `BRAND_PLAN.md`.
   Inter/Exo_2 (bot).
 - Multimedia centralizado en `content/` de cada proyecto y servido vía `@ciszunetwork/cdn`.
 
-_Última revisión: 27 dic 2026._ Relacionado: `COLOR_SYSTEM.md`, `STYLES_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `COLOR_SYSTEM.md`, `STYLES_SYSTEM.md`,
 `ICON_SYSTEM.md`, `ART_PROTOCOLS.md`, `ARCHITECTURE.md`, `README.md`.

@@ -1,8 +1,8 @@
 # RAG_VECTORS_PLAN — Plan de base de datos vectorial (RAG / búsqueda semántica) — Ciszu Network
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: RAG_VECTORS_PLAN_V2.0.0_2026_08_13_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: RAG_VECTORS_PLAN_V2.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: plan de base de datos vectorial para RAG/búsqueda semántica. Estado: plan
 > a futuro (aprobado 10 ago 2026). Decisión: **pgvector en Supabase**, NO Pinecone.
@@ -204,5 +204,5 @@ cliente/URL, no reescritura (ver §2).
 | `MONITORING_SYSTEM.md` | Monitoreo del pipeline (misma tarea del toDo) |
 | `CACHING_SYSTEM.md` | Caché del endpoint de búsqueda |
 
-_Última revisión: 10 nov 2026._ Relacionado: `MONITORING_SYSTEM.md`, `DB_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `MONITORING_SYSTEM.md`, `DB_SYSTEM.md`,
 `BACKEND_SYSTEM.md`, `SECURITY_PROTOCOLS.md`.

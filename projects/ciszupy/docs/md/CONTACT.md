@@ -1,11 +1,10 @@
 CISZUPY - DOCUMENTACIÓN OFICIAL
 Nombre: CONTACT
-Versión: 0.1.0
-Actualización: 2026-09-17
-Identificador: CONTACT_V0.1.0_2026_09_17_ciszupy
+Versión: 0.1.1
+Actualización: 2027-01-02
+Identificador: CONTACT_V0.1.1_2027_01_02_ciszupy
 
 ---
-
 
 CONTACTO Y REDES / CONTACT & SOCIAL MEDIA
 
@@ -23,7 +22,6 @@ PYPI:
 
 
 ---
-
 
 [ENGLISH]
 Need help with Ciszupy? Here are our channels.

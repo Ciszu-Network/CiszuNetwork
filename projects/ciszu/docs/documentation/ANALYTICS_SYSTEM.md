@@ -1,8 +1,8 @@
 # ANALYTICS_SYSTEM — Sistema Global de Analíticas (Ciszu Network)
 
-Versión: 2.0.1
-Actualización: 2026-11-13
-Identificador: ANALYTICS_SYSTEM_V2.0.1_2026_11_13_ciszunetwork
+Versión: 2.0.2
+Actualización: 2027-01-02
+Identificador: ANALYTICS_SYSTEM_V2.0.2_2027_01_02_ciszunetwork
 
 > **Definición**: el sistema global de analíticas es la arquitectura completa que captura,
 > procesa y expone datos de comportamiento, tráfico, rendimiento y errores de todo el
@@ -285,7 +285,7 @@ PostHog (producto) + Sentry (errores) + Vercel SI (CWV) + UptimeRobot (uptime) +
 - [ ] Actualizar `STATISTICS_SYSTEM.md` con cifras reales cuando haya histórico.
 - [ ] Evaluar reverse proxy (Worker) cuando el tráfico/privacidad lo exija.
 
-_Última revisión: 13 nov 2026._ Relacionado: `CLOUDFLARE_SYSTEM` → `CDN_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `CLOUDFLARE_SYSTEM` → `CDN_SYSTEM.md`,
 `MONITORING_SYSTEM.md`, `ERRORS_SYSTEM.md`, `CACHING_SYSTEM.md`, `STATISTICS_SYSTEM.md`.
 
 ## Verificación del bloque GA4 + GTM + AdSense (19 sep 2026)

@@ -1,70 +1,50 @@
 CISZUKO ANTONY - DOCUMENTACIÓN OFICIAL
 Nombre: SECURITY
-Versión: 3.0.0
-Actualización: 2026-08-01
-Identificador: SECURITY_V3.0.0_2026_08_01_ciszukoantony
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: SECURITY_V2.0.1_2027_01_02_ciszukoantony
 
 ---
-
 
 SEGURIDAD / SECURITY
 
 [ESPAÑOL]
+SEGURIDAD DEL PORTFOLIO Y CUENTA
 
-SEGURIDAD DEL PORTFOLIO
+PRINCIPIOS:
+- Privacidad y mínimo privilegio.
+- Sin secretos en el repositorio público.
+- Validación de entradas, rate limiting en POST y CSP/IAST.
 
-SITIO WEB:
-- Portfolio estático — no procesa datos de usuario
-- No hay base de datos, autenticación ni formularios
-- Los enlaces externos usan HTTPS
+MEDIDAS IMPLEMENTADAS:
+- Cloudflare Workers con HTTPS forzado, cabeceras de seguridad y WAF/Turnstile.
+- Supabase con RLS en todas las tablas; Drizzle/Zod para validación.
+- CISZU ID 2027: contraseñas con hash, MFA (email OTP, SMS, TOTP, passkeys), 20 códigos de recuperación, tickets de un solo uso, API tokens con scopes y hash, historial de dispositivos/sesiones.
+- Eliminación de cuenta con 15 días de recuperación y anonimización multiesquema.
+- Testing accounts reales restringidas por web y con caducidad automática.
+- Dependencias auditadas en CI (pnpm audit, CodeQL, gitleaks, Semgrep).
 
-DEPENDENCIAS:
-- Mantener Next.js, React y dependencias actualizadas
-- Ejecutar npm audit regularmente
-
-ASSETS:
-- Los logos e imágenes están en public/ (estáticos)
-- Los assets compartidos vía @ciszunetwork/cdn son de solo lectura
-
-MARCO DE DESARROLLO SEGURO (DevSecOps)
-
-El portfolio aplica la filosofía DevSecOps bajo marcos normativos globales
-estables: OWASP Top 10, NIST SP 800-218 (SSDF) e ISO/IEC 27001.
-
-- Shift-Left: pruebas de seguridad desde el pre-commit local hasta el deploy.
-- SAST: Semgrep, Secretlint y Gitleaks detectan secretos y malas prácticas en el código.
-- DAST: OWASP ZAP escanea la web desplegada.
-- Auditoría de dependencias: pnpm audit contra bases CVE.
-- Gestión de secretos: hooks pre-commit, .env excluido de git, rotación ante filtraciones.
+REPORTE DE VULNERABILIDADES:
+Envía un correo a ciszunetwork@outlook.com con asunto "Seguridad". No divulgues el fallo públicamente hasta su resolución. No incluyas datos personales ni secretos en issues públicos.
 
 
 ---
 
-
 [ENGLISH]
+PORTFOLIO AND ACCOUNT SECURITY
 
-PORTFOLIO SECURITY
+PRINCIPLES:
+- Privacy and least privilege.
+- No secrets in the public repository.
+- Input validation, rate limiting on POST, and CSP/IAST.
 
-WEBSITE:
-- Static portfolio — does not process user data
-- No database, authentication, or forms
-- External links use HTTPS
+IMPLEMENTED MEASURES:
+- Cloudflare Workers with forced HTTPS, security headers, and WAF/Turnstile.
+- Supabase with RLS on all tables; Drizzle/Zod validation.
+- CISZU ID 2027: hashed passwords, MFA (email OTP, SMS, TOTP, passkeys), 20 recovery codes, single-use tickets, scoped hashed API tokens, device/session history.
+- Account deletion with 15-day recovery and multi-schema anonymization.
+- Real testing accounts restricted per website with automatic expiration.
+- Dependencies audited in CI (pnpm audit, CodeQL, gitleaks, Semgrep).
 
-DEPENDENCIES:
-- Keep Next.js, React, and dependencies updated
-- Run npm audit regularly
-
-ASSETS:
-- Logos and images are in public/ (static)
-- Shared assets via @ciszunetwork/cdn are read-only
-
-SECURE DEVELOPMENT FRAMEWORK (DevSecOps)
-
-The portfolio applies the DevSecOps philosophy under stable global
-regulatory frameworks: OWASP Top 10, NIST SP 800-218 (SSDF) and ISO/IEC 27001.
-
-- Shift-Left: security tests from local pre-commit to deployment.
-- SAST: Semgrep, Secretlint and Gitleaks detect secrets and bad practices in code.
-- DAST: OWASP ZAP scans the deployed website.
-- Dependency auditing: pnpm audit against CVE databases.
-- Secrets management: pre-commit hooks, .env excluded from git, rotation after leaks.
+VULNERABILITY REPORTING:
+Email ciszunetwork@outlook.com with subject "Security". Do not disclose publicly until resolved. Never include personal data or secrets in public issues.

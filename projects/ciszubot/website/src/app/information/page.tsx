@@ -13,6 +13,7 @@ import {
   SeasonInfoSection,
   type InfoLinkGroup,
   type InfoCardItem,
+  InfoEcosystem2027,
 } from '@ciszu/ui';
 import { DISCORD_SERVER, BOT_PREFIX } from '@/lib/i18n';
 import { useClientI18n } from '@/hooks/useClientI18n';
@@ -79,6 +80,7 @@ const ACCENTS: Record<
 
 const SECTIONS = [
   { id: 'hero', label: 'Inicio' },
+  { id: 'actualidad', label: 'Actualidad 2027' },
   { id: 'identidad', label: 'Identidad' },
   { id: 'temporada', label: 'Deco Tempo' },
   { id: 'color', label: 'Colorología' },
@@ -95,7 +97,7 @@ const SECTIONS = [
 ];
 
 const HERO_STATS = [
-  { value: '72', label: 'Comandos', sub: '9 categorías' },
+  { value: '179', label: 'Comandos', sub: '13 categorías · v3.20.4' },
   { value: BOT_PREFIX, label: 'Prefijo', sub: 'Slash incluidos' },
   { value: '60s', label: 'Heartbeat', sub: 'Estado en vivo' },
   { value: '100%', label: 'Gratis', sub: 'Sin pay-to-win' },
@@ -210,6 +212,9 @@ export default function InformationPage() {
         </PageReveal>
 
         <div className="space-y-20">
+          {/* ── Actualidad 2027 ──────────────────────────────── */}
+          <InfoEcosystem2027 site="ciszubot" lang={lang} />
+
           {/* ── Identidad Visual ─────────────────────────────── */}
           <section id="identidad" className="scroll-mt-28">
             <SectionHeading

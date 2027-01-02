@@ -1,11 +1,10 @@
 CISZU NETWORK - DOCUMENTACIÓN OFICIAL
 Nombre: TERMS_AND_CONDITIONS
-Versión: 1.0.0
-Actualización: 2026-07-28
-Identificador: TERMS_AND_CONDITIONS_V1.0.0_2026_07_28_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: TERMS_AND_CONDITIONS_V1.0.1_2027_01_02_ciszunetwork
 
 ---
-
 
 TÉRMINOS Y CONDICIONES / TERMS AND CONDITIONS
 
@@ -38,7 +37,6 @@ implica la aceptación de los cambios.
 
 
 ---
-
 
 [ENGLISH]
 Last updated: July 28, 2026

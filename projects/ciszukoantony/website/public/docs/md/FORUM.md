@@ -1,8 +1,19 @@
-# CISZUKO ANTONY - FORO DE COMUNIDAD
-ID: FORUM
-VER: 2.0.0
-DATE: 2026-09-18
------------------------------------------------
+CISZUKO ANTONY - DOCUMENTACIÓN OFICIAL
+Nombre: FORUM
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: FORUM_V2.0.1_2027_01_02_ciszukoantony
+
+---
+
+
+NORMAS DE CONVIVENCIA EN LOS ESPACIOS DE DEBATE DE CISZUKO ANTONY.
+
+1. RESPETO: TOLERANCIA CERO AL ACOSO, DISCRIMINACIÓN O LENGUAJE OFENSIVO.
+2. CONTENIDO: PROHIBIDO EL SPAM, ENLACES MALICIOSOS O CONTENIDO ILEGAL.
+3. MODERACIÓN: SISTEMA DE REPORTES SUPERVISADO POR EL EQUIPO.
+4. APORTES: ESPACIO ABIERTO PARA SUGERENCIAS Y FEEDBACK CONSTRUCTIVO.
+
 Normas de convivencia en los espacios de debate de Ciszuko Antony.
 
 1. RESPETO: Tolerancia cero al acoso, discriminación o lenguaje ofensivo.
@@ -10,7 +21,18 @@ Normas de convivencia en los espacios de debate de Ciszuko Antony.
 3. MODERACIÓN: Sistema de reportes supervisado por el equipo.
 4. APORTES: Espacio abierto para sugerencias y feedback constructivo.
 
+
 ---
+
+
+
+
+COMMUNITY FORUM CONDUCT GUIDELINES FOR CISZUKO ANTONY.
+
+1. RESPECT: ZERO TOLERANCE FOR HARASSMENT, DISCRIMINATION, OR OFFENSIVE LANGUAGE.
+2. CONTENT: NO SPAM, MALICIOUS LINKS, OR ILLEGAL CONTENT ALLOWED.
+3. MODERATION: REPORTING SYSTEM SUPERVISED BY THE TEAM.
+4. CONTRIBUTIONS: OPEN SPACE FOR SUGGESTIONS AND CONSTRUCTIVE FEEDBACK.
 
 Community forum conduct guidelines for Ciszuko Antony.
 

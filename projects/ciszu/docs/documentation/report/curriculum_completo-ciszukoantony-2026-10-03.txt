@@ -87,7 +87,7 @@ PROYECTOS
 Ciszu Network (ciszunetwork.vercel.app) - web principal + centro de documentacion.
 Ciszuko Antony (ciszukoantony.vercel.app) - portfolio, certificados, curriculum.
 MuzicMania (muzicmania.vercel.app) - juego de ritmo, app Tauri+NSIS.
-CiszuBot (ciszubot.vercel.app) - bot Discord 72 comandos + landing.
+CiszuBot (ciszubot.vercel.app) - bot Discord 179 comandos + landing.
 MusicBoard - reproductor propio: FL Studio 2024 + Genesis Neon.
 
 MUSICA

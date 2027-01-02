@@ -31,6 +31,6 @@ ciszupy helloworldmemetest
 
 ## 📄 Licencia
 
-MIT — ver [LICENSE](LICENSE) para detalles.
+MIT — ver [LICENSE](python-package/LICENSE) para detalles.
 
 > **© 2024-2026 Ciszu Network** — Desarrollado por **CiszukoAntony** (Venezuela 🇻🇪)

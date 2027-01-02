@@ -1,8 +1,8 @@
 # PROJECTS_SYSTEM — Sistema de Proyectos del Ecosistema (Ciszu Network)
 
-Versión: 2.5.24
-Actualización: 2026-12-30
-Identificador: PROJECTS_SYSTEM_V2.5.24_2026_12_30_ciszunetwork
+Versión: 2.5.26
+Actualización: 2027-01-02
+Identificador: PROJECTS_SYSTEM_V2.5.26_2027_01_02_ciszunetwork
 
 > **Definición**: documento maestro de los proyectos de Ciszu Network. Fusiona la vista
 > general (Projects), el estado detallado (Project State) y el historial cronológico
@@ -73,9 +73,9 @@ de `ciszu.com`; la raíz de cada dominio FreeDomain redirige a `www.*`.
 ### 1.4 CiszuBot
 
 - **Filtro pnpm:** `ciszubot-website` (website), `ciszubot` (bot)
-- **URL:** ciszubot.vercel.app
-- **Framework:** Next.js 15 (website) + Discord.js v14 (bot, TS)
-- **Estado:** ⏸️ Bot v3.4.0 operativo; web y dashboard caídos por la pausa de Vercel (HTTP 402 `DEPLOYMENT_DISABLED`, 13 nov 2026). Top.gg denegó la verificación porque el dashboard no estaba disponible. Drizzle ORM + Supabase conectado (schema ciszubot, heartbeat `bot_status`), Docker (node:24-alpine).
+- **URL:** bot.ciszu.run.place (Cloudflare Workers + fachada FreeDomain)
+- **Framework:** Next.js 15 (website) + Discord.js v14 + NestJS/Fastify (bot, TS)
+- **Estado:** ✅ Bot v3.20.4 activo 24/7 en Bot-Hosting (paquete 3.4.0, 179 comandos, 100 slash activos, heartbeat `bot_status` cada 60 s); web y dashboard OAuth operativos en Cloudflare Workers. Drizzle ORM + Supabase (schema ciszubot).
 - **Panel:** NestJS + Fastify :5000 (stats + /api/votes; Express eliminado en F2)
 - **Docs:** projects/ciszubot/docs/ multi-formato
 
@@ -112,7 +112,7 @@ de `ciszu.com`; la raíz de cada dominio FreeDomain redirige a `www.*`.
 | Sistema de formatos (avif/webp/opus) | ✅ Implementado (8 ago 2026) + `SmartImage` en las webs |
 | PWA (manifest + sw + botón instalar) | ✅ Las 4 webs |
 | Auth Supabase (MuzicMania) | ✅ REST corregido, RLS activo |
-| Bot de Discord | ✅ v3.4.0, 72 comandos, Supabase conectado (heartbeat `bot_status`) + feature flags globales y Premium beta (10 oct 2026); Top.gg denegó la verificación el 13 nov 2026 por el dashboard caído |
+| Bot de Discord | ✅ v3.20.4 (paquete 3.4.0), 179 comandos y 100 slash activos en 13 categorías; 24/7 en Bot-Hosting con heartbeat `bot_status`; web/dashboard en Cloudflare Workers; Top.gg pendiente de reintentar con la web activa |
 | Caché multi-tienda | ✅ Implementado (9 ago 2026) — memoria → KV Upstash (`upstash-kv-ciszunetwork`) → Postgres `ciszu.cache` |
 | Monitoreo externo | ✅ UptimeRobot 5 monitores + watcher ntfy (10 ago 2026) |
 | Fedora 45 KDE (Linux) | ✅ Operativo (25 nov 2026): toolchain, shell, OpenCode, consolas y vault; repo en `/mnt/CiscoData2/Ciszu Network` (`E:\Ciszu Network`) |
@@ -120,7 +120,7 @@ de `ciszu.com`; la raíz de cada dominio FreeDomain redirige a `www.*`.
 | Seguridad | ✅ RLS 28/28 tablas, migración 16 aplicada, rate limits, robots.ts ×4 |
 | Testing | ✅ Vitest (157 tests, 11 ago 2026) + Playwright E2E |
 | Backups BD | ✅ PostgreSQL 18.4 instalado + primer backup OK (10 ago 2026); Fedora 18.3 (`pg_dump`) desde 25 nov 2026 |
-| Ciszubot OAuth dashboard | ⏳ Pendiente registrar callback en Discord Developer Portal |
+| Ciszubot OAuth dashboard | ✅ Operativo en Cloudflare Workers (bot.ciszu.run.place) |
 
 ### 2.2 Documentación
 
@@ -156,11 +156,8 @@ Multi-formato (TXT/MD/DOCX/PDF) en los 5 proyectos + `documentation/` con los si
 
 ## 3. Pendientes (vigentes — viven en su documentación de origen)
 
-1. **Ciszubot OAuth**: registrar callback en Discord Developer Portal + `DISCORD_CLIENT_SECRET`
-   en Vercel (ver AGENTS.md sección Ciszubot web).
-2. **Bot lists**: Top.gg denegó la verificación de CiszuBot el 13 nov 2026 por el dashboard caído;
-   reintentar cuando Vercel vuelva a servir `ciszubot.vercel.app`. Quedan pendientes el callback OAuth
-   y los tokens `TOP_GG_TOKEN`/`DISCORDBOTLIST_TOKEN`.
+1. **Ciszubot OAuth**: ✅ operativo en Cloudflare Workers (bot.ciszu.run.place) con callback en Discord Developer Portal y `DISCORD_CLIENT_SECRET` en el vault/Worker.
+2. **Bot lists**: Top.gg denegó la verificación de CiszuBot el 13 nov 2026 por el dashboard caído; reintentar con la web activa en `bot.ciszu.run.place`. Quedan pendientes los tokens `TOP_GG_TOKEN`/`DISCORDBOTLIST_TOKEN`.
 3. **Vercel**: activo; las 4 webs despliegan desde `main` (verificado 13 dic 2026).
 4. **MuzicMania**: validar OAuth, economía y notificaciones online cuando Vercel vuelva; payout/refund sigue siendo manual.
 5. **Mobile**: Android/iOS nativo pendiente de Android Studio/Xcode y firma.
@@ -1697,4 +1694,13 @@ _Última revisión: 2 ene 2027._
 - **CiszuNetwork/Ciszu TODO:** Danger Zone con username repetido + contraseña + ELIMINAR y advertencia final; eliminación = suspensión 15 días con backup de los 4 perfiles, anonimización pública `Deleted Account`, desindexación y revocación de sesiones; recuperación desde login con restauración de perfiles y bloqueo 30 días; finalización invalida credenciales, sesiones y service credentials; reclaim reutiliza UUID/correo con disclaimer y credenciales nuevas; baneos/mutes persistentes por UUID/IP; modal `SanctionNotice` ampliado a anticheat; cierre remoto por rango en GUI y devcon (categorías admin+ y jerarquía); testing accounts reales (auth.users + perfiles solo en webs elegidas + credenciales + restricción en `serviceLogin`); perfil `@ciszukoantony` protegido con `CISZU_PROFILE_PASSWORD` del vault (cookie HMAC); contacto/soporte/feedback compartidos en las 4 webs; ayuda/FAQ actualizadas con los nuevos conceptos.
 - **Validación:** `pnpm typecheck` (UI + 4 webs), ESLint focalizado de las 4 webs, `pnpm test` (476/476), `pnpm --filter ciszubot build`, prueba real de crear/login/eliminar cuenta testing (restricción por web verificada) y `vault.ps1 crypt/verify` verdes. `TODO.md` ajenos e `image/` intactos. Commits `da07a56b` y `b2bc0b5e` desplegados en Cloudflare (4 webs) y bot actualizado en Bot-Hosting (autoPull desactivado para no pisar el bundle).
 
-_Última revisión: 2 ene 2027._
+_Última revisión: 2027-01-02._
+
+## Historial — Sesión 2 ene 2027 (Actualización documental 2027 y páginas /information)
+
+- **Páginas /information (4 webs):** integrado el componente compartido `InfoEcosystem2027` en `@ciszu/ui` con variantes por web (ciszunetwork, ciszubot, ciszukoantony, muzicmania), textos ES/EN, estadísticas 2027, tarjetas por proyecto y timeline 2024→2027; añadido al ScrollSpy/índices como «Actualidad 2027». Actualizados stats y roadmaps obsoletos: Ciszu (6 paquetes / 125 docs), Ciszubot (v3.20.4, 179 comandos, 100 slash), MuzicMania (fases 2026/2027 completadas/activas, objetivos) y CiszukoAntony (docs y actualidad).
+- **Documentación técnica:** 212 documentos en `docs/documentation` revisados con cabeceras, versiones, identificadores y cierre `2027-01-02`; `PROJECT_STATE`/`PROJECT_HISTORY` actualizados en todos los proyectos (MuzicMania, CiszuBot, CiszukoAntony, CiszuPy, CiszuGamens, CiszuAI); corregidos identificadores y fechas de cabecera.
+- **Documentación pública:** 99 TXT fuente actualizados con contenido 2027 (Ciszu, CiszuBot, CiszukoAntony, MuzicMania, CiszuPy y reglas de CiszuGamens) y regenerados MD, DOCX y PDF mediante txt2md/pandoc/ReportLab para 89 documentos (ACTA conservado manual; GUIDELINES/RULES conservan su composición manual). Espejos `public/docs` sincronizados en 4 webs, launcher, mobile y `discord-bot/public/docs` (638 archivos), preservando AC3 y extras; limpiados locks `~$*.docx` y temporales.
+- **Validación:** `pnpm typecheck` (UI + 4 webs), ESLint focalizado y `pnpm test` (476/476) verdes; commit y push a `main` con verificación de CI/deploys.
+
+_Última revisión: 2027-01-02._

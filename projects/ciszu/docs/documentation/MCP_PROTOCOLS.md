@@ -1,8 +1,8 @@
 # MCP_PROTOCOLS — Protocolos de Servidores MCP (Model Context Protocol)
 
-Versión: 2.1.0
-Actualización: 2026-12-26
-Identificador: MCP_PROTOCOLS_V2.1.0_2026_12_26_ciszunetwork
+Versión: 2.1.1
+Actualización: 2027-01-02
+Identificador: MCP_PROTOCOLS_V2.1.1_2027_01_02_ciszunetwork
 
 > **Definición**: protocolo y catálogo de servidores MCP del ecosistema: qué son, cómo se
 > registran en cada cliente (VSCode / opencode), inventario actual de los servidores
@@ -252,5 +252,5 @@ tener las tools. Para hacerlos operativos hay que registrarlos en `mcp.servers` 
 - `DB_SYSTEM.md` / `PAYMENTS_SYSTEM.md` / `UI_COMPONENTS_SYSTEM.md` — dominos donde un MCP añade valor.
 - Config real de VSCode: `C:\Users\fplay\AppData\Roaming\Code\User\mcp.json`.
 
-_Última revisión: 26 dic 2026 (v2.1.0)._ Relacionado: `LSP_PROTOCOLS.md`, `OPENCODE_SYSTEM.md`, `SECURITY_PROTOCOLS.md`,
+_Última revisión: 2027-01-02._ Relacionado: `LSP_PROTOCOLS.md`, `OPENCODE_SYSTEM.md`, `SECURITY_PROTOCOLS.md`,
 `DB_SYSTEM.md`, `PAYMENTS_SYSTEM.md`, `UI_COMPONENTS_SYSTEM.md`.

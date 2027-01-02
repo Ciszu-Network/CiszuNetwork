@@ -1,8 +1,8 @@
 # GLOBAL_COMPONENTS_SYSTEM — Sistemas y Componentes Globales de las Webs (Ciszu Network)
 
-Versión: 1.3.0
-Actualización: 2026-12-27
-Identificador: GLOBAL_COMPONENTS_SYSTEM_V1.3.0_2026_12_27_ciszunetwork
+Versión: 1.3.1
+Actualización: 2027-01-02
+Identificador: GLOBAL_COMPONENTS_SYSTEM_V1.3.1_2027_01_02_ciszunetwork
 
 > **Definición**: documenta los **sistemas y componentes globales** que todas las webs de Ciszu
 > Network comparten (o deberían compartir): disclaimers, notificaciones/toasts, botones
@@ -523,7 +523,7 @@ publishHeaderMode('island' | 'full');
 
 ---
 
-_Última revisión: 27 dic 2026. Mantener este documento vivo._
+_Última revisión: 2027-01-02._
 _Relacionados: UI_COMPONENTS_SYSTEM · STYLES_SYSTEM · AUTH_SYSTEM · PACKAGES_SYSTEM · GLOBAL_ADVISOR_SYSTEM · TODO.md_
 
 

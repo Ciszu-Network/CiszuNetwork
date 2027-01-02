@@ -1,8 +1,8 @@
 ﻿# BRAND_PLAN — Plan de Marca Visual de Ciszuko Antony
 
-Versión: 1.0.1
-Actualización: 2026-12-23
-Identificador: BRAND_PLAN_V1.0.1_2026_12_23_ciszukoantony
+Versión: 1.0.2
+Actualización: 2027-01-02
+Identificador: BRAND_PLAN_V1.0.2_2027_01_02_ciszukoantony
 
 > **Definición**: plan de marca **visual** de **Ciszuko Antony** (Francisco García, alias
 > Cisco/Ciszuko/Antony): diseño y variantes de logos, tipografía, paleta, banners, botones,
@@ -220,5 +220,5 @@ la web puede referir `@ciszukoantonY` en la constante `SOCIALS`.
   animados y campanita/like.
 - Todo el arte se sirve vía `@ciszunetwork/cdn`.
 
-_Última revisión: 23 dic 2026._ Relacionado: `PROMPTS_PLAN.md`, `STACK_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `PROMPTS_PLAN.md`, `STACK_SYSTEM.md`,
 `ARCHITECTURE.md`, `README.md`.

@@ -1,8 +1,8 @@
 ﻿# AI_ART_PLAN — APIs de arte IA — decisión y estado (ago 2026)
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: AI_ART_PLAN_V2.0.0_2026_08_13_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: AI_ART_PLAN_V2.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: plan de integración de generación de arte con IA en el ecosistema
 > (banners, assets de MuzicMania, logos, iconos). Documenta la decisión final (proveedores
@@ -201,5 +201,5 @@ comercial; revisar siempre la licencia vigente de cada recurso.
 | `ART_PROTOCOLS.md` | Biblia de prompts y dirección artística |
 | `CDN_SYSTEM.md` | Subida y referencia de assets |
 
-_Última revisión: 10 nov 2026._ Relacionado: `ART_PROTOCOLS.md`, `ART_PROTOCOLS.md`,
+_Última revisión: 2027-01-02._ Relacionado: `ART_PROTOCOLS.md`, `ART_PROTOCOLS.md`,
 `MEDIA_FORMATS_SYSTEM.md`, `TOOLS_SYSTEM.md`, `VAULT_SYSTEM.md`.

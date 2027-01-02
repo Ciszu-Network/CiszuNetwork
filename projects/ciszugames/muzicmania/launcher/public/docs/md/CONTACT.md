@@ -1,52 +1,54 @@
-﻿MUZICMANIA - DOCUMENTACIÓN OFICIAL
+MUZICMANIA - DOCUMENTACIÓN OFICIAL
 Nombre: CONTACT
-Versión: 2.0.0
-Actualización: 2026-06-10
-Identificador: CONTACT_V2.0.0_2026_02_08_muzicmania
-------------------------------------------------------------
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: CONTACT_V2.0.1_2027_01_02_muzicmania
 
-# CONTACTO Y REDES / CONTACT & SOCIAL MEDIA
+---
+
+CONTACTO Y REDES / CONTACT & SOCIAL MEDIA
 
 [ESPAÑOL]
-¿Necesitas ayuda o quieres colaborar? Aquí tienes todos nuestros canales oficiales.
+¿Necesitas ayuda o quieres colaborar? Aquí tienes los canales oficiales de MuzicMania.
 
-CANALES DE SOPORTE:
-- Soporte Técnico: support@muzicmania.com
-- Consultas Generales: info@muzicmania.com
-- Reporte de Bugs: bots@muzicmania.com (o vía Discord)
+CANALES DE CONTACTO:
+- Soporte con tickets: sección Soporte en muzicmania.ciszu.run.place
+- Contacto y feedback: formulario de la web (con país/dispositivo y referencia)
+- Email: ciszunetwork@outlook.com
+- Discord: servidor oficial de Ciszu Network
+- GitHub: github.com/Ciszu-Network
+- Web: muzicmania.ciszu.run.place
 
-REDES SOCIALES (MuzicMania Official):
-- WhatsApp: +1 (555) 123-4567 (Activo)
-- Discord: Join our server (link in site/footer)
+REDES OFICIALES:
 - X (Twitter): @muzicmaniaofficial
 - Instagram: @muzicmaniaofficial
-- Facebook: MuzicMania Official
-- GitHub: CiszukoAntony/MuzicMania
 - YouTube: @muzicmania
 - TikTok: @muzicmania
 - Twitch: MuzicMania
 
-*Nota: La mayoría de las redes sociales están actualmente "En Desarrollo". El contacto más rápido es vía Discord o Correo Electrónico.*
+Los enlaces oficiales y verificados se muestran también en el footer del sitio.
+Para soporte técnico, denuncias o apelaciones usa siempre los tickets de la web o el Discord oficial.
 
-------------------------------------------------------------
+
+---
 
 [ENGLISH]
-Need help or want to collaborate? Here are all our official channels.
+Need help or want to collaborate? Here are MuzicMania's official channels.
 
-SUPPORT CHANNELS:
-- Technical Support: support@muzicmania.com
-- General Inquiries: info@muzicmania.com
-- Bug Reports: bots@muzicmania.com (or via Discord)
+CONTACT CHANNELS:
+- Ticket support: Support section at muzicmania.ciszu.run.place
+- Contact and feedback: website form (with country/device and reference)
+- Email: ciszunetwork@outlook.com
+- Discord: official Ciszu Network server
+- GitHub: github.com/Ciszu-Network
+- Web: muzicmania.ciszu.run.place
 
-SOCIAL MEDIA (MuzicMania Official):
-- WhatsApp: +1 (555) 123-4567 (Active)
-- Discord: Join our server (link in site/footer)
+OFFICIAL SOCIAL MEDIA:
 - X (Twitter): @muzicmaniaofficial
 - Instagram: @muzicmaniaofficial
-- Facebook: MuzicMania Official
-- GitHub: CiszukoAntony/MuzicMania
 - YouTube: @muzicmania
 - TikTok: @muzicmania
 - Twitch: MuzicMania
 
-*Note: Most social media channels are currently "Under Development". The fastest way to contact us is via Discord or Email.*
+Official verified links also appear in the site footer.
+For technical support, reports, or appeals, always use the website tickets or official Discord.

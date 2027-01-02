@@ -1,8 +1,8 @@
 # DEV_CONSOLE_SYSTEM — Consola de Desarrollo y Debugging Local (Ciszu Network)
 
-Versión: 1.5.1
-Actualización: 2026-12-19
-Identificador: DEV_CONSOLE_SYSTEM_V1.5.1_2026_12_19_ciszunetwork
+Versión: 1.5.2
+Actualización: 2027-01-02
+Identificador: DEV_CONSOLE_SYSTEM_V1.5.2_2027_01_02_ciszunetwork
 
 > **Definición**: sistema que documenta la consola interactiva (TUI) y el modo CLI
 > (`test/website/debug/dev_console.ps1`) para probar las 4 webs del monorepo en local:
@@ -481,4 +481,4 @@ MuzicMania Studio (`scripts/muzicmania-admin.js`) y su sección del devcon (`tes
 - `item-list` con UUID, `item-find <uuid|slug|nombre>` (shop_items, skin_packages, point_packages, season_currencies), `grant-item/remove-item` por UUID/slug/nombre y `item-convert`/`item-refund` masivo con `--dry-run` y `--keep-old`.
 - Usuarios resolubles por UUID, `@username`, nombre o email.
 
-_Última revisión: 31 dic 2026._
+_Última revisión: 2027-01-02._

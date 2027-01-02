@@ -1,7 +1,7 @@
 # NTFY_SYSTEM
 
-> **Versión**: 2.1
-> **Actualización**: 14 nov 2026
+> **Versión**: 2.2.0
+> **Actualización**: 2027-01-02
 > **Identificador**: NTFY_SYSTEM
 > **Definición**: Sistema de notificaciones push del ecosistema: canal único ntfy.sh, automatizaciones de monitorización, resumen de estadísticas, estado semanal, alertas de CI/deploys, seguridad (reserva + token), suscripción y política de contenido.
 
@@ -80,5 +80,5 @@ Reglas:
 
 ---
 
-_Última revisión: 14 nov 2026._ Relacionados: `SECURITY_PROTOCOLS.md`,
+_Última revisión: 2027-01-02._ Relacionados: `SECURITY_PROTOCOLS.md`,
 `ACCESS_CONTROL_SYSTEM.md`, `MONITORING_SYSTEM.md`, `VAULT_SYSTEM.md`.

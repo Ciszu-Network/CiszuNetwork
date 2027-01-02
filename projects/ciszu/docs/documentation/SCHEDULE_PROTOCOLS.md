@@ -1,8 +1,8 @@
 ﻿# SCHEDULE_PROTOCOLS — Horario y agenda
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: SCHEDULE_PROTOCOLS_V2.0.0_2026_08_13_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: SCHEDULE_PROTOCOLS_V2.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: horarios y agenda de trabajo recomendados para Ciszu Network (empresa
 > unipersonal): horario base, cadencias, prioridades y agenda semanal tipo.
@@ -201,5 +201,5 @@ el corte nocturno y la cadencia de seguridad (diaria/semanal) del repo.
 Con las métricas de seguimiento: si los pendientes arrastrados bajan y hay días de
 descanso respetados, la agenda funciona; si no, ajustar bloques o prioridades.
 
-_Última revisión: 10 nov 2026._ Relacionado: `GEOGRAPHIC_CONTEXT_PROTOCOLS.md`,
+_Última revisión: 2027-01-02._ Relacionado: `GEOGRAPHIC_CONTEXT_PROTOCOLS.md`,
 `HEALTH_AND_SAFETY_PROTOCOLS.md`, `GLOBAL_SYSTEM.md`, `VPS_PLAN.md`.

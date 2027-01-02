@@ -1,8 +1,8 @@
 ﻿# TRADEMARK_PLAN — Plan de Registro y Protección de Marcas (Ciszu Network)
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: TRADEMARK_PLAN_V2.0.0_2026_08_13_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: TRADEMARK_PLAN_V2.0.1_2027_01_02_ciszunetwork
 
 > **Alcance**: estrategia de protección del nombre y activos de marca del ecosistema
 > (CISZU NETWORK, Ciszuko Antony, MuzicMania, logo/isotipo). Cubre registro en Venezuela,
@@ -235,5 +235,5 @@ quien impugna. Mejor prevenir: búsqueda de antecedentes antes de cualquier uso 
 | `BUSINESS_SYSTEM.md` | Las marcas sostienen la estrategia transmedia del ecosistema |
 | `VAULT_SYSTEM.md` | Guardar copias de certificados y plantillas cifradas |
 
-_Última revisión: 10 nov 2026._ Relacionado: `RIF_PERSON_PLAN.md`, `INTERNATIONAL_LLC_PLAN.md`,
+_Última revisión: 2027-01-02._ Relacionado: `RIF_PERSON_PLAN.md`, `INTERNATIONAL_LLC_PLAN.md`,
 `COMMERCIAL_REGISTRATION_PLAN.md`, `TAX_PLAN.md`, `COMPANY_REGISTRATION_PLAN.md`.

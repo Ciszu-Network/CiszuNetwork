@@ -1,8 +1,8 @@
 ﻿# MEDIA_FORMATS_SYSTEM — Sistema de Formatos de Ciszu Network
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: MEDIA_FORMATS_SYSTEM_V2.0.0_2026_08_13_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: MEDIA_FORMATS_SYSTEM_V2.0.1_2027_01_02_ciszunetwork
 
 > **Documento maestro de formatos** — imagen, vídeo, audio y no-multimedia.
 > **Estado**: diseño completo (8 ago 2026). Habilita el plan final de implementación.
@@ -251,3 +251,5 @@ Las mismas 3 preguntas para vídeo (MP4 → WebM → MP4) y audio (MP3 → Opus 
 > Nota CDN: los `InvalidKey 400` en archivos con `ñ`/espacios (ej. `flayer_vertical_diseñografico`, `ANIMACIÓN...mp4`) son un límite pre-existente de Supabase Storage en claves no-ASCII — no afecta a las derivadas nuevas.
 
 > ⚠️ Para lanzarse: **solo Fases A-D** son necesarias hoy. La Fase E queda condicionada por análisis.
+
+_Última revisión: 2027-01-02._

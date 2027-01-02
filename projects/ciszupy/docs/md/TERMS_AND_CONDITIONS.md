@@ -1,11 +1,10 @@
 CISZUPY - DOCUMENTACIÓN OFICIAL
 Nombre: TERMS_AND_CONDITIONS
-Versión: 0.1.0
-Actualización: 2026-09-17
-Identificador: TERMS_AND_CONDITIONS_V0.1.0_2026_09_17_ciszupy
+Versión: 0.1.1
+Actualización: 2027-01-02
+Identificador: TERMS_AND_CONDITIONS_V0.1.1_2027_01_02_ciszupy
 
 ---
-
 
 TÉRMINOS Y CONDICIONES / TERMS AND CONDITIONS
 
@@ -31,7 +30,6 @@ Estos términos pueden modificarse. El uso continuado implica aceptación.
 
 
 ---
-
 
 [ENGLISH]
 

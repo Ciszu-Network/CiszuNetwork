@@ -1,6 +1,16 @@
-# Historial del Proyecto MuzicMania
+﻿# Historial del Proyecto MuzicMania
 
 Este documento registra los hitos importantes, correcciones y evoluciones del proyecto.
+
+
+## 2 de Enero, 2027
+
+### Álbum/gauntlet, ranked multijugador, privacidad y menciones
+
+- **Álbum/gauntlet:** selector modal de álbumes, detalle con top 5 discos, paciencia/sanidad, desbloqueos con validación de ciclos, multi-álbum en salas y mini reproductor rediseñado.
+- **Ranked:** divisiones/tiers, ELO, recompensas, salas casual/ranked, auto-match, anti-cheat con sanciones/compensación, roadmap y leaderboard filtrado; logros ranked y badges actualizados.
+- **Perfil y social:** privacidad granular, niveles publicados/artista, menciones de artista con certificado, 3 puntos con compartir/QR, denuncias ampliadas y soporte real con tickets; info/FAQ/ayuda actualizadas a 2027 y documentación regenerada en todos los formatos.
+- **Validación:** migraciones `20270103000001..00005` aplicadas en Supabase; `pnpm typecheck`, ESLint focalizado, `pnpm test` (476/476), build del bot y E2E de testing accounts verdes; `TODO.md` ajenos intactos.
 
 ## 31 de Diciembre, 2026
 
@@ -246,4 +256,4 @@ Este documento registra los hitos importantes, correcciones y evoluciones del pr
 - **Licencias**: Actualizadas LICENSE.txt del instalador y root LICENSE con Ciszu Network.
 - **BUILD.bat**: Se creo script de build automatizado para Windows.
 
-_Última revisión: 26 dic 2026._ Relacionado: `PROJECT_STATE.md`, `CHANGELOG_SYSTEM.md`.
+_Última revisión: 2027-01-02._ Relacionado: `PROJECT_STATE.md`, `CHANGELOG_SYSTEM.md`.

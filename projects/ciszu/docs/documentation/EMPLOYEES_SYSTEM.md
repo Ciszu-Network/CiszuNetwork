@@ -1,8 +1,8 @@
 # EMPLOYEES_SYSTEM — Modelo Organizacional de Empleados (Ciszu Network)
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: EMPLOYEES_SYSTEM_V1.0.0_2026_08_25_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: EMPLOYEES_SYSTEM_V1.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: modelo organizacional de Ciszu Network: catálogo de **20 cargos** (significado,
 > trabajos, horarios), la **escala de rangos por escalabilidad** (niveles 0-9), la **matriz de
@@ -260,4 +260,4 @@ Quién puede: quien tenga permiso `quitar` y jerarquía sobre el cargo. La baja:
 
 ---
 
-_Última revisión: 10 nov 2026._ Relacionado: `STAFF_SYSTEM.md`, `ORGANIZATIONAL_SCALABILITY_PLAN.md`, `BUSINESS_SYSTEM.md`.
+_Última revisión: 2027-01-02._ Relacionado: `STAFF_SYSTEM.md`, `ORGANIZATIONAL_SCALABILITY_PLAN.md`, `BUSINESS_SYSTEM.md`.

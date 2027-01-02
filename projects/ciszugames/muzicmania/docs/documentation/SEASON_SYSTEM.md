@@ -1,8 +1,8 @@
 # SEASON_SYSTEM — Sistema de temporadas mensuales de MuzicMania
 
 **Versión:** 1.0.0
-**Actualización:** 2026-12-26
-**Identificador:** SEASON_SYSTEM_V1.0.0_2026_12_26_muzicmania
+**Actualización:** 2027-01-02
+**Identificador:** SEASON_SYSTEM_V1.0.0_2027_01_02_muzicmania
 **Definición:** diseño, modelo de datos, APIs, reglas económicas, experiencia de usuario y operación del sistema de 12 temporadas mensuales de MuzicMania (pase Gratis/Premium, evento singleplayer, moneda estacional, misiones, tienda, promocodes automáticos, decoraciones, logros y leaderboard actual/histórico).
 
 **Estado (26 dic 2026):** implementado, migración `20261226000005_muzicmania_season_system.sql` aplicada en Supabase, assets de los 12 eventos subidos al CDN `ciszu-cdn` (`projects/ciszugames/muzicmania/content/music/albums/seasonal_events/`), validado con `pnpm typecheck`, ESLint, `build:vinext`, E2E de API (57/60 con los 3 restantes siendo expectativas del test, no fallos del sistema) y Playwright (páginas nuevas, hub, carrusel, toggles y flujo con sesión). Commit y push a `main` realizados al cierre de la sesión (26 dic 2026).
@@ -331,4 +331,4 @@ _Última revisión: 26 dic 2026._ Relacionado: `STORE_ECONOMY_PLAN.md`, `PROJECT
 - **Invitados:** en `/play` (launcher/móvil o sin sesión) no se muestran pase, eventos, misiones, tienda, inventario, Beatz ni monedas de temporada; el carrusel de noticias de invitado solo conserva actualización, modo teléfono, noticias generales y decoraciones.
 - **V3:** changelog `MUZICMANIA V3.0`, roadmap al 19 % y slide de modo teléfono en noticias. Migración local `20261228000007_muzicmania_v3_studio.sql` aplicada en Supabase.
 
-_Última revisión: 28 dic 2026._
+_Última revisión: 2027-01-02._

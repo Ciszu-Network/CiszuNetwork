@@ -1,8 +1,8 @@
 # CLOUDFLARE_SYSTEM — Guard de Turnstile (CloudflareGuard)
 
-Versión: 1.1.0
-Actualización: 2026-11-10
-Identificador: CLOUDFLARE_SYSTEM_V1.1.0_2026_09_05_ciszunetwork
+Versión: 1.1.1
+Actualización: 2027-01-02
+Identificador: CLOUDFLARE_SYSTEM_V1.1.1_2027_01_02_ciszunetwork
 
 > **Definición**: sistema de verificación de acceso con Cloudflare Turnstile
 > compartido entre las 4 webs (`packages/ui/src/CloudflareGuard.tsx` + route
@@ -85,3 +85,5 @@ start del deploy), el token moría a los 5 min y había que repetir.
   ventana del plan free. En tests se inyectan delays cortos vía prop.
 - **Si algún día se paga Turnstile** (sin rate limit), se pueden acortar los
   delays de nuevo.
+
+_Última revisión: 2027-01-02._

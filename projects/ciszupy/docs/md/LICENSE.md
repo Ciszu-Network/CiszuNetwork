@@ -1,11 +1,10 @@
 CISZUPY - DOCUMENTACIÓN OFICIAL
 Nombre: LICENSE
-Versión: 0.1.0
-Actualización: 2026-09-17
-Identificador: LICENSE_V0.1.0_2026_07_28_CISZUPY
+Versión: 0.1.1
+Actualización: 2027-01-02
+Identificador: LICENSE_V0.1.1_2027_01_02_CISZUPY
 
 ---
-
 
 LICENCIA / LICENSE
 
@@ -44,7 +43,6 @@ SOFTWARE.
 
 
 ---
-
 
 [ENGLISH]
 

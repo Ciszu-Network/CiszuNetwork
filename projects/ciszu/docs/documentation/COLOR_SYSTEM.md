@@ -1,8 +1,8 @@
 # COLOR_SYSTEM — Sistema de Colores (Ciszu Network)
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: COLOR_SYSTEM_V1.0.0_2026_08_13_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: COLOR_SYSTEM_V1.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: sistema oficial de color del ecosistema: paletas, tokens CSS/Tailwind,
 > representaciones (hex, rgb, hsl), gradientes, sombras neon y cómo aplicar color en cada
@@ -218,5 +218,5 @@ console.log(cyan('[OK]') + ' ' + neon(s));
 - [ ] Nuevos colores: añadir al `@theme` de cada web + a este documento.
 - [ ] En scripts: usar ANSI directo (sin librerías).
 
-_Última revisión: 10 nov 2026._ Relacionado: `STYLES_SYSTEM.md`, `ICON_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `STYLES_SYSTEM.md`, `ICON_SYSTEM.md`,
 `TOOLS_SYSTEM.md`, `ARCHITECTURE.md`.

@@ -1,8 +1,8 @@
 ﻿# INSTALLERS_SYSTEM — Sistema de Instaladores y Distribución de Escritorio (Ciszu Network)
 
-Versión: 1.1.0
-Actualización: 2026-11-16
-Identificador: INSTALLERS_SYSTEM_V1.1.0_2026_11_16_ciszunetwork
+Versión: 1.1.1
+Actualización: 2027-01-02
+Identificador: INSTALLERS_SYSTEM_V1.1.1_2027_01_02_ciszunetwork
 
 > **Definición**: sistema que documenta cómo se generan, instalan, mantienen, actualizan,
 > reinstalan y distribuyen las aplicaciones de escritorio de Ciszu Network (MuzicMania con
@@ -334,12 +334,6 @@ downloads/<launcherVersion>/<channel>/<windows10|windows11>/
 - Los setups usan barra de ventana propia (isotipo, canal, idioma, minimizar/cerrar); el
   cierre conserva el modal de cancelación y nunca elimina datos locales por defecto.
 
-_Última revisión: 18 nov 2026._ Relacionado: `DESKTOP_SHELL_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `DESKTOP_SHELL_SYSTEM.md`,
 `LAUNCHER_SYSTEM.md`, `RELEASE_POLICY_SYSTEM.md`, `FRAMEWORKS_SYSTEM.md`,
 `CDN_SYSTEM.md`, `PROJECTS_SYSTEM.md`, `FULL_STACK_SYSTEM.md`.
-
-
-
-
-
-

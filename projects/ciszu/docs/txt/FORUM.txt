@@ -1,8 +1,8 @@
 CISZU NETWORK - DOCUMENTACIÓN OFICIAL
 Nombre: FORUM
-Versión: 2.0.0
-Actualización: 2026-09-18
-Identificador: FORUM_V2.0.0_2026_09_18_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: FORUM_V2.0.1_2027_01_02_ciszunetwork
 
 ---
 

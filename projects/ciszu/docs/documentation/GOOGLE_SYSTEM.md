@@ -1,8 +1,8 @@
 # GOOGLE_SYSTEM — Negocio de Google y reseñas de Google de Ciszu Network
 
-Versión: 1.1.0
-Actualización: 2026-12-18
-Identificador: GOOGLE_SYSTEM_V1.1.0_2026_12_18_ciszunetwork
+Versión: 1.1.1
+Actualización: 2027-01-02
+Identificador: GOOGLE_SYSTEM_V1.1.1_2027_01_02_ciszunetwork
 
 > **Definición**: perfil de negocio de Google (Google Business Profile) de Ciszu Network,
 > sus identificadores, el enlace público de reseñas de Google y la integración de ambos en la
@@ -177,7 +177,7 @@ SSR**; `GoogleAnalytics` hace el tracking client). Config por env (Vercel/`.env.
 - `ONLINE_SERVICES_SYSTEM.md` — servicios online gestionados de la cuenta del usuario.
 - `BUSINESS_SYSTEM.md` — identidad corporativa de Ciszu Network.
 
-_Última revisión: 10 nov 2026._ Relacionados: `REVIEWS_SYSTEM.md` · `VAULT_SYSTEM.md` · `AD_SYSTEM.md` · `ANALYTICS_SYSTEM.md` · `SEO_PLAN.md` · `TOOLS_SYSTEM.md`.
+_Última revisión: 2027-01-02._ Relacionados: `REVIEWS_SYSTEM.md` · `VAULT_SYSTEM.md` · `AD_SYSTEM.md` · `ANALYTICS_SYSTEM.md` · `SEO_PLAN.md` · `TOOLS_SYSTEM.md`.
 
 ## 9. Herramientas SEO de Google (Alertas, Trends, Keyword Planner) — AGOSTO 2026
 

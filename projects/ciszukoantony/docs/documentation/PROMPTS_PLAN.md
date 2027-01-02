@@ -1,8 +1,8 @@
 ﻿# PROMPTS_PLAN — Plan de Prompts de IA para la Marca (Ciszuko Antony)
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: PROMPTS_PLAN_V1.0.0_2026_08_14_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: PROMPTS_PLAN_V1.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: guía práctica de prompts de IA para gestionar la marca personal de Ciszuko
 > Antony: redes sociales, streaming (OBS), música y contenido en general, con plantillas,
@@ -224,7 +224,5 @@ prácticas.
 - Reglas: datos verificables, handles de `BRAND_PLAN.md`, rutas de
   `ARCHITECTURE.md`, autoría humana.
 
-_Última revisión: 10 nov 2026._ Relacionado: `BRAND_PLAN.md`, `ARCHITECTURE.md`,
+_Última revisión: 2027-01-02._ Relacionado: `BRAND_PLAN.md`, `ARCHITECTURE.md`,
 `WORKFLOW_SYSTEM.md`, `README.md`.
-
-

@@ -1,8 +1,8 @@
 ﻿# BRAND_PLAN — Plan de Marca Visual de CiszuBot
 
-Versión: 1.0.1
-Actualización: 2026-12-26
-Identificador: BRAND_PLAN_V1.0.1_2026_12_26_ciszubot
+Versión: 1.0.2
+Actualización: 2027-01-02
+Identificador: BRAND_PLAN_V1.0.2_2027_01_02_ciszubot
 
 > **Definición**: plan de marca **visual** de **CiszuBot**: diseño y variantes de logos,
 > paleta, tipografía, banners, flyers, thumbnails y reglas de maquetación del arte del bot de
@@ -206,5 +206,5 @@ ecosistema.
 - Multimedia: banner, 3 flyers, thumbnail y muestras de logo (fondo/círculo/contorno).
 - Contenido servido vía `@ciszunetwork/cdn`.
 
-_Última revisión: 26 dic 2026._ Relacionado: `ARCHITECTURE.md`, `STACK_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `ARCHITECTURE.md`, `STACK_SYSTEM.md`,
 `WORKFLOW_SYSTEM.md`, `DISCORD_SECURITY_PROTOCOLS.md`, `README.md`.

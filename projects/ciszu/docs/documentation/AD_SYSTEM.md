@@ -1,8 +1,8 @@
 # AD_SYSTEM — Sistema de Anuncios de Ciszu Network
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: AD_SYSTEM_V2.0.0_2026_08_26_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: AD_SYSTEM_V2.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: sistema de anuncios compartido de Ciszu Network para las 4 webs. Define los
 > **4 tipos** (intrusivos, particulares, de recompensa y opcionales), sus **4 formatos**
@@ -398,4 +398,4 @@ Sistema de concienciación por adblockers, integrado en las 4 webs (`@ciszu/ui` 
 
 ---
 
-_Última revisión: 10 nov 2026._ Relacionado: `MONETIZATION_PROTOCOLS.md`, `ANALYTICS_SYSTEM.md`, `GOOGLE_SYSTEM.md`.
+_Última revisión: 2027-01-02._ Relacionado: `MONETIZATION_PROTOCOLS.md`, `ANALYTICS_SYSTEM.md`, `GOOGLE_SYSTEM.md`.

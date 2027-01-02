@@ -1,8 +1,8 @@
 # MODELS_SKILLS_SYSTEM — Galería de Skills del Agente OpenCode
 
-Versión: 2.1.0
-Actualización: 2026-12-26
-Identificador: MODELS_SKILLS_SYSTEM_V2.1.0_2026_12_26_ciszunetwork
+Versión: 2.1.1
+Actualización: 2027-01-02
+Identificador: MODELS_SKILLS_SYSTEM_V2.1.1_2027_01_02_ciszunetwork
 
 > **Definición**: sistema que documenta las **skills instalables** para el agente opencode
 > (modelo DeepSeek V4 Flash, suscripción OpenCode Go): catálogo de las mejores skills
@@ -303,6 +303,6 @@ claro).
 
 ---
 
-_Última revisión: 26 dic 2026._ Relacionado: `OPENCODE_SYSTEM.md` (voz + comandos),
+_Última revisión: 2027-01-02._ Relacionado: `OPENCODE_SYSTEM.md` (voz + comandos),
 `MODELS_LLM_SYSTEM.md` (historial/facturación de modelos), `TOOLS_SYSTEM.md` (clones y
 herramientas), `VAULT_SYSTEM.md`, `AGENTS.md` (raíz), `DOCUMENTATION_SYSTEM.md`.

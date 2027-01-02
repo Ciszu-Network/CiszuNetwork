@@ -1,11 +1,12 @@
-﻿MUZICMANIA - DOCUMENTACIÓN OFICIAL
+MUZICMANIA - DOCUMENTACIÓN OFICIAL
 Nombre: GUIDELINES
-Versión: 2.0.0
-Actualización: 2026-06-10
-Identificador: GUIDELINES_V2.0.0_2026_02_08_muzicmania
-------------------------------------------------------------
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: GUIDELINES_V2.0.1_2027_01_02_muzicmania
 
-# DIRECTRICES DE USO / USAGE GUIDELINES
+---
+
+DIRECTRICES DE USO / USAGE GUIDELINES
 
 [ESPAÑOL]
 Última actualización: 10 de Junio, 2026
@@ -18,7 +19,8 @@ Identificador: GUIDELINES_V2.0.0_2026_02_08_muzicmania
 6. Reporte de Incidencias: Limpia la caché si detectas errores o reporta vía soporte.
 7. Contribución: Comparte tus charts y artes respetando la autoría original.
 
-------------------------------------------------------------
+
+---
 
 [ENGLISH]
 Last updated: June 10, 2026

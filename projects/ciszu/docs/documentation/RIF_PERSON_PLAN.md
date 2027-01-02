@@ -1,8 +1,8 @@
 # RIF_PERSON_PLAN — RIF de Persona Natural (SENIAT) — 100% Gratis
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: RIF_PERSON_PLAN_V2.0.0_2026_08_13_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: RIF_PERSON_PLAN_V2.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: trámite del RIF de persona natural en SENIAT (Venezuela) — identidad fiscal
 > de Ciszu Network mientras no exista persona jurídica. 100% gratis y en línea, sin tarjeta.
@@ -209,5 +209,5 @@ Este cálculo permite validar un RIF manualmente antes de usarlo en sistemas pro
 | `COMMERCIAL_REGISTRATION_PLAN.md` | Paso previo a la persona jurídica |
 | `COMPANY_REGISTRATION_PLAN.md` | Hoja de ruta global (Fase 0) |
 
-_Última revisión: 10 nov 2026._ Relacionado: `COMPANY_REGISTRATION_PLAN.md`,
+_Última revisión: 2027-01-02._ Relacionado: `COMPANY_REGISTRATION_PLAN.md`,
 `TAX_PLAN.md`, `TRADEMARK_PLAN.md`, `COMMERCIAL_REGISTRATION_PLAN.md`.

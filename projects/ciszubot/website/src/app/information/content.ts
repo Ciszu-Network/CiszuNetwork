@@ -250,7 +250,7 @@ export const MISSION = {
   quote:
     'Dar a cualquier servidor de Discord una capa de comunidad completa —diversión, moderación, economía, música y utilidades— en español, gratis y sin fricción, con la calidad de ingeniería del ecosistema Ciszu Network.',
   stats: [
-    { value: '72', label: 'Comandos', sub: '9 categorías en v3.2.0' },
+    { value: '179', label: 'Comandos', sub: '13 categorías en v3.20.4' },
     { value: BOT_PREFIX, label: 'Prefijo', sub: 'También slash commands' },
     { value: '60s', label: 'Heartbeat', sub: 'Estado en vivo en la web' },
     { value: '100%', label: 'Gratis', sub: 'Sin pay-to-win' },
@@ -262,10 +262,10 @@ export const VISION = {
   phases: [
     {
       period: '2026',
-      label: 'Fase actual · v3.x',
+      label: 'Fase completada · v3.x',
       accent: 'blue' as AccentKey,
       items: [
-        '72 comandos en 9 categorías',
+        '179 comandos registrados y 100 slash activos en 13 categorías',
         'Dashboard OAuth por servidor',
         'Estado en vivo vía heartbeat',
         'Votos automáticos en bot lists',
@@ -273,13 +273,13 @@ export const VISION = {
     },
     {
       period: '2027',
-      label: 'Fase de escala',
+      label: 'Fase actual · escala',
       accent: 'cyan' as AccentKey,
       items: [
-        'Despliegue primario en Cloudflare Workers + Cloudflare Pages (fachada FreeDomain.one/DNSExit), con Vercel como respaldo pausado y Netlify registrado por debajo de Vercel.',
-        'Sharding al acercarse al límite de guilds por proceso',
-        'Más módulos de economía y niveles',
-        'Métricas y analíticas del bot',
+        'Web activa en Cloudflare Workers + fachada FreeDomain; bot 24/7 en Bot-Hosting con heartbeat 60 s',
+        'Dashboard con canales contador autoguardados, tickets, encuestas, sorteos y editor Markdown con vista previa',
+        'Testing accounts reales por web, soporte con tickets y ciclo de cuenta CISZU ID 2027',
+        'Idiomas es-Latam/es-ES/en-US/en-UK inmediatos y preview de canales, pings y emojis',
       ],
     },
     {
@@ -503,12 +503,12 @@ export const TECH_STACK = {
       detail: '@sentry/node · @sentry/nextjs',
     },
     {
-      name: 'Docker',
-      icon: 'monitor',
+      name: 'Bot-Hosting',
+      icon: 'server',
       accent: 'purple' as AccentKey,
-      href: 'https://www.docker.com',
-      role: 'Despliegue aislado del bot',
-      detail: 'Multi-stage · usuario no root · ffmpeg',
+      href: 'https://bot-hosting.net',
+      role: 'Hosting 24/7 del bot',
+      detail: 'Bundle Linux preconstruido · autoPull=false · ffmpeg',
     },
     {
       name: 'Cloudflare Workers + Pages',
@@ -565,13 +565,13 @@ export const ORIGINS = {
       title: 'Registro de comandos',
       icon: 'gamepad',
       accent: 'cyan' as AccentKey,
-      body: '44 archivos de comandos en 9 categorías gestionados por CommandRegistry; cada comando reutiliza la lógica de prefijo para responder también como slash.',
+      body: '179 comandos registrados y 100 slash activos en 13 categorías; el prefijo cz!, los alias y los slash commands comparten lógica de ejecución.',
     },
     {
       title: 'Estado y datos',
       icon: 'signal',
       accent: 'purple' as AccentKey,
-      body: 'Heartbeat cada 60 s a la tabla ciszubot.bot_status en Supabase (13 tablas con RLS) y stats internas servidas por el proceso del bot.',
+      body: 'Heartbeat cada 60 s a ciszubot.bot_status en Supabase con RLS; estadísticas por servidor con autoguardado y cola bot_actions para canales contador y acciones del bot.',
     },
     {
       title: 'Música',
@@ -583,7 +583,7 @@ export const ORIGINS = {
       title: 'Despliegue',
       icon: 'rocket',
       accent: 'blue' as AccentKey,
-      body: 'Bot en Docker multi-stage (node:24-alpine, usuario no root); web migrada a Cloudflare Workers con vinext, fachada FreeDomain sobre Cloudflare Pages, Vercel como respaldo pausado y Netlify registrado por debajo de Vercel.',
+      body: 'Bot 24/7 en Bot-Hosting con bundle Linux preconstruido (autoPull desactivado) y servicio HTTP NestJS/Fastify; web en Cloudflare Workers con fachada FreeDomain, Vercel como respaldo pausado y Netlify registrado.',
     },
     {
       title: 'Monitorización',

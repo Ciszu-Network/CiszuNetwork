@@ -1,8 +1,8 @@
 # CORS — Sistema, verificación y plan de implementación futura (11 ago 2026)
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: CORS_SYSTEM_V2.0.0_2026_08_13_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: CORS_SYSTEM_V2.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: documento maestro del matiz "CORS" del toDo de BD. Conclusión verificada:
 > CORS NO es aplicable en la API REST de Supabase; explica por qué, qué protección real
@@ -208,5 +208,5 @@ decisión de permitir o negar queda en las capas JWT + RLS + rate limits.
 - [ ] Mantener rate limits y auth por encima del filtro de origen (no duplicar responsabilidad).
 - [ ] Verificar con `curl` desde un Origin ajeno (debe fallar/403) y desde uno permitido.
 
-_Última revisión: 10 nov 2026._ Relacionado: `BACKEND_SYSTEM.md`, `SECURITY_PROTOCOLS.md`,
+_Última revisión: 2027-01-02._ Relacionado: `BACKEND_SYSTEM.md`, `SECURITY_PROTOCOLS.md`,
 `CLOUDFLARE_SYSTEM.md`, `DOMAINS_SYSTEM.md`, `CDN_SYSTEM.md`.

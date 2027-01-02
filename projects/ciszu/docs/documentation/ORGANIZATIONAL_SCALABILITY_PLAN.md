@@ -1,8 +1,8 @@
 ﻿# ORGANIZATIONAL_SCALABILITY_PLAN — Ciszu Network
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: ORGANIZATIONAL_SCALABILITY_PLAN_V2.0.0_2026_08_13_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: ORGANIZATIONAL_SCALABILITY_PLAN_V2.0.1_2027_01_02_ciszunetwork
 
 > **Estado**: Documento de estrategia (plan a futuro, NO implementado).
 > **Autor**: Ciszuko (CEO) · **Última revisión**: ago 2026.
@@ -212,3 +212,5 @@ Nunca se comparte `service_role`. Patrón de acceso:
 - `docs/documentation/TOOLS_SYSTEM.md` — decisión de herramientas de desarrollo
 - `docs/documentation/DEVSECOPS_SYSTEM.md` — políticas de seguridad (XSS, SQLi, RLS)
 - `GH org` → `Ciszu-Network` (ya creada, ADMIN: yo)
+
+_Última revisión: 2027-01-02._

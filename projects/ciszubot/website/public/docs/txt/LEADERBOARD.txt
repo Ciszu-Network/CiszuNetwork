@@ -1,8 +1,8 @@
 CISZUBOT - DOCUMENTACIÓN OFICIAL
 Nombre: LEADERBOARD
-Versión: 2.5.5
-Actualización: 2026-09-18
-Identificador: LEADERBOARD_V2.5.5_2026_09_18_ciszubot
+Versión: 2.5.6
+Actualización: 2027-01-02
+Identificador: LEADERBOARD_V2.5.6_2027_01_02_ciszubot
 
 ---
 

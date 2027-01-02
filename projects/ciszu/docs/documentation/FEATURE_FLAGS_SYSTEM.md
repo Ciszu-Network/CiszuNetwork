@@ -1,7 +1,7 @@
 # FEATURE_FLAGS_SYSTEM
 
-> **Versión**: 1.1
-> **Actualización**: 25 oct 2026
+> **Versión**: 1.2.0
+> **Actualización**: 2027-01-02
 > **Identificador**: FEATURE_FLAGS_SYSTEM
 > **Definición**: Kill switches globales por función de CiszuBot (música, búsqueda, minijuegos, economía, +18…), control de la beta Premium y el sistema de interceptación Premium (aviso en beta / bloqueo real), con control en tiempo real desde la devcon y override por deploy.
 
@@ -240,7 +240,7 @@ música puede no sobrevivir (transcodificación); para probar:
 
 ---
 
-_Última revisión: 10 nov 2026._ Relacionado: `ACCESS_CONTROL_SYSTEM.md` (gate de
+_Última revisión: 2027-01-02._ Relacionado: `ACCESS_CONTROL_SYSTEM.md` (gate de
 consolas), `CONSOLE_SECURITY_SYSTEM.md`, `DEV_CONSOLE_SYSTEM.md`, `DB_SYSTEM.md`,
 `SECURITY_PROTOCOLS.md`, `HEALTH_AND_SAFETY_PROTOCOLS.md` (contenido adulto y edad),
 `PAYMENTS_SYSTEM.md` (futuro checkout), `MONETIZATION_PROTOCOLS.md`,

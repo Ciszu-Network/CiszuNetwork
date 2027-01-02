@@ -1,8 +1,8 @@
 # MARKETING_PLAN — Plan de Marketing Online (Ciszu Network)
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: MARKETING_PLAN_V1.0.0_2026_08_30_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: MARKETING_PLAN_V1.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: estrategia de marketing digital unificada para el ecosistema Ciszu Network (4 webs + comunidad CiszuGamens). Define objetivos, canales, audiencias, KPIs, presupuesto y calendario.
 
@@ -152,4 +152,4 @@ Identificador: MARKETING_PLAN_V1.0.0_2026_08_30_ciszunetwork
 
 ---
 
-_Última revisión: 10 nov 2026._
+_Última revisión: 2027-01-02._

@@ -35,4 +35,4 @@ Ningún documento de esta lista, ninguna migración SQL, ningún script de
 migración y ninguna clave debe volver al repositorio público. Si se detecta una
 exposición: rotar la credencial, retirar el archivo y registrar el incidente.
 
-_Última revisión: 8 dic 2026._
+_Última revisión: 2027-01-02._

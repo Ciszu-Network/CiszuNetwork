@@ -1,8 +1,8 @@
 # ADMIN_PROTOCOLS — Normas de administración, jerarquía y accesos del staff
 
 **Versión:** 1.0.1
-**Actualización:** 2026-12-19
-**Identificador:** ADMIN_PROTOCOLS_V1.0.1_2026_12_19_ciszunetwork
+**Actualización:** 2027-01-02
+**Identificador:** ADMIN_PROTOCOLS_V1.0.1_2027_01_02_ciszunetwork
 **Definición:** protocolo obligatorio para el personal con mando (owner, dirección, gerencia,
 administración): jerarquía de rangos, accesos a las consolas, matriz de permisos, subcargos
 por proyecto, step-up, deberes y prohibiciones. Aplica a las consolas y a las acciones con
@@ -115,6 +115,6 @@ sesión de 60 min + internet obligatorio.
 - `ANTICHEAT_SYSTEM.md` — sanciones automáticas y strikes.
 - `ACCOUNT_SYSTEM.md` — cuentas, roles (`user_roles`) y eliminación.
 
-_Última revisión: 10 nov 2026._ Relacionado: `CONSOLE_SECURITY_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `CONSOLE_SECURITY_SYSTEM.md`,
 `MODERATION_PROTOCOLS.md`, `STAFF_SYSTEM.md`, `EMPLOYEES_SYSTEM.md`,
 `SECURITY_PROTOCOLS.md`, `ANTICHEAT_SYSTEM.md`.

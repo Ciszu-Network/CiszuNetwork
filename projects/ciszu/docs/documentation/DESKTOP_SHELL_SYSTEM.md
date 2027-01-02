@@ -1,8 +1,8 @@
 ﻿# DESKTOP_SHELL_SYSTEM — Sistema reutilizable de instalación y escritorio (Ciszu Network)
 
-Versión: 1.0.0
-Actualización: 2026-11-16
-Identificador: DESKTOP_SHELL_SYSTEM_V1.0.0_2026_11_16_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: DESKTOP_SHELL_SYSTEM_V1.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: sistema oficial de Ciszu Network para construir el shell de escritorio de
 > un producto: instalador, hub de mantenimiento, desinstalador y launcher, con estructura,
@@ -509,13 +509,6 @@ actualización, reinstalación y contrato de bridge. MuzicMania es la implementa
 referencia; `shared/templates/desktop-shell` + `pnpm shell:new` generan la base de un producto
 nuevo para que el trabajo sea adaptar marca y acciones, no reescribir la estructura.
 
-_Última revisión: 18 nov 2026._ Relacionado: `INSTALLERS_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `INSTALLERS_SYSTEM.md`,
 `LAUNCHER_SYSTEM.md`, `ARCHITECTURE.md`, `SECURITY_PROTOCOLS.md`,
 `LOCAL_TESTING_PROTOCOLS.md`.
-
-
-
-
-
-
-

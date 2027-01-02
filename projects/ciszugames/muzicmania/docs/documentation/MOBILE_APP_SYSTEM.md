@@ -1,8 +1,8 @@
 # MOBILE_APP_SYSTEM — App móvil Android/iOS de MuzicMania
 
-Versión: 1.0.3
-Actualización: 2026-12-30
-Identificador: MOBILE_APP_SYSTEM_V1.0.3_2026_12_30_muzicmania
+Versión: 1.0.4
+Actualización: 2027-01-02
+Identificador: MOBILE_APP_SYSTEM_V1.0.4_2027_01_02_muzicmania
 
 > **Definición**: arquitectura, flujo de usuario, servicios nativos, empaquetado y
 > distribución de **MuzicMania Mobile** (`1.0.2-beta`), la app Android/iOS basada en
@@ -512,4 +512,4 @@ _Última revisión: 30 dic 2026._ Relacionados: `MOBILE_LAUNCHER_PLAN`, `TAURI_S
 - **iOS:** job `iOS (debug, arm64, sin firma)` en `macos-15-intel` completa `tauri ios init`, plugin nativo y `tauri ios build --target aarch64 --no-sign`, subiendo el `.app` sin firma como artefacto CI. Distribución/instalación oficial y App Store requieren Apple Developer Program.
 - **Validación:** `build-mobile` run `53023271453` verde (5/5): Android 4 ABIs e iOS debug sin firma; APKs verificados por ABI con `unzip -l`/SHA-256 y release `mobile-v1.0.2-beta` actualizada. `TODO.md` ajenos e `image/` intactos.
 
-_Última revisión: 31 dic 2026._ Relacionados: `MOBILE_LAUNCHER_PLAN`, `TAURI_SYSTEM`, `LAUNCHER_SYSTEM`, `INSTALLERS_SYSTEM`.
+_Última revisión: 2027-01-02._ Relacionados: `MOBILE_LAUNCHER_PLAN`, `TAURI_SYSTEM`, `LAUNCHER_SYSTEM`, `INSTALLERS_SYSTEM`.

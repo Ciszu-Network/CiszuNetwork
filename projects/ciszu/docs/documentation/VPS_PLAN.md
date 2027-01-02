@@ -1,8 +1,8 @@
 ﻿# VPS_PLAN — Hosting 24/7 para CiszuBot en VPS (recomendación, ago 2026)
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: VPS_PLAN_V2.0.0_2026_08_13_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: VPS_PLAN_V2.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: plan para mover CiszuBot a un servidor 24/7 (VPS) para que no dependa del
 > PC del usuario: opciones, procedimiento, alternativas sin tarjeta y estado actual.
@@ -292,5 +292,5 @@ ffmpeg en el host ⇒ probar sin Lavalink y, si falla, apagar con el feature fla
 2. Copiar el ZIP (por storage/USB/nube), descomprimir y `cd` a la carpeta.
 3. `npm run setup && npm start` (o usar `termux-wake-lock` para que no se duerma).
 
-_Última revisión: 10 nov 2026._ Relacionado: `FEATURE_FLAGS_SYSTEM.md`, `DOCKER_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `FEATURE_FLAGS_SYSTEM.md`, `DOCKER_SYSTEM.md`,
 `MONITORING_SYSTEM.md`, `REMOTE_CONTROL_SYSTEM.md`, `SCHEDULE_PROTOCOLS.md`.

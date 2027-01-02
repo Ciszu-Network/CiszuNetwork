@@ -10,6 +10,8 @@ import ScrollSpy from '@/components/molecules/ScrollSpy';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import { usePageTitle } from '@/lib/usePageTitle';
 import { useT } from '@/hooks/useT';
+import { useAppStore } from '@/store/useAppStore';
+import { InfoEcosystem2027 } from '@ciszu/ui';
 import { BeatzIcon, IvoryExpIcon } from '@/components/icons/MuzicBrandIcons';
 import SeasonBrandingSection from '@/components/season/SeasonBrandingSection';
 
@@ -210,6 +212,7 @@ const Keycap = ({ label, color, isPressed }: { label: string; color: string; isP
 export default function InformationPage() {
   usePageTitle('INFORMATION');
   const t = useT();
+  const lang = useAppStore((state: { lang?: string }) => state.lang ?? 'es-latam');
   const [fontWeight, setFontWeight] = useState('font-normal');
   const [fontStyle, setFontStyle] = useState('not-italic');
   const [selectedIconKey, setSelectedIconKey] = useState<keyof typeof I>('home');
@@ -241,6 +244,7 @@ export default function InformationPage() {
 
       <ScrollSpy items={[
         { id: 'hero', label: 'Inicio' },
+        { id: 'actualidad', label: 'Actualidad 2027' },
         { id: 'tutorial', label: 'Cómo jugar' },
         { id: 'anticheat', label: 'Anticheat' },
   { id: 'glosario', label: 'Glosario' },
@@ -284,6 +288,9 @@ export default function InformationPage() {
              </p>
           </div>
         </motion.header>
+
+        {/* --- ACTUALIDAD 2027 --- */}
+        <InfoEcosystem2027 site="muzicmania" lang={lang} />
 
         {/* --- CÓMO JUGAR (TUTORIAL INTERACTIVO) --- */}
         <motion.section id="tutorial" data-scrollspy initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={sectionVariants} className="space-y-12 relative">
@@ -661,8 +668,8 @@ export default function InformationPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {([
               { year: '2025', label: 'Fase Alpha', color: '#279EFF', colorAlpha: 'rgba(39,158,255,0.06)',  icon: I.terminal,   items: ['Motor de ritmo base', 'Sistema de cuentas Supabase', 'Librería de iconos industrial', 'Deploy en Vercel Edge'] },
-              { year: '2026', label: 'Fase Beta',  color: '#00F0FF', colorAlpha: 'rgba(0,240,255,0.06)',   icon: I.leaderboard, items: ['Leaderboard global en tiempo real', 'Editor de canciones custom', 'API pública de MuzicMania', 'Modo multijugador 2P'] },
-              { year: '2027+', label: 'Fase Orbital', color: '#8000FF', colorAlpha: 'rgba(128,0,255,0.06)', icon: I.star,       items: ['IA generadora de mapas de ritmo', 'App móvil nativa', 'Torneo mundial anual', 'Ecosistema de modding'] },
+              { year: '2026', label: 'Fase Beta · completada', color: '#00F0FF', colorAlpha: 'rgba(0,240,255,0.06)', icon: I.leaderboard, items: ['Leaderboard global en tiempo real', 'Editor de canciones custom + Rhythmor', '100 niveles CC BY 4.0 en 55 álbumes reales', 'Temporadas, pase, tienda Beatz y agenda'] },
+              { year: '2027', label: 'Fase Orbital · activa', color: '#8000FF', colorAlpha: 'rgba(128,0,255,0.06)', icon: I.star, items: ['Modo álbum/gauntlet y ranked 1v1 con ELO', 'Launcher 2.6.49 multiplataforma y Android multi-ABI', 'Privacidad granular, menciones y logros ranked', 'Compartir/QR, denuncias ampliadas y soporte con tickets'] },
             ] as const).map(phase => (
               <div key={phase.year}
                 className="relative p-8 rounded-[2.5rem] bg-doc-dark border transition-all duration-500 group overflow-hidden"
@@ -741,8 +748,8 @@ export default function InformationPage() {
                 {[
                   'Lograr latencia de audio <16ms mediante Web Audio API optimizada.',
                   'Implementar sistema de Supabase Auth con OAuth (Google, GitHub, Discord).',
-                  'Lanzar leaderboard global con rankings en tiempo real antes de Q3 2025.',
-                  'Desarrollar el editor de mapas de ritmo con exportación en formato JSON abierto.',
+                  'Mantener leaderboard global en tiempo real con filtros Ranked/Casual y records verificados.',
+                  'Evolucionar el editor Rhythmor multi-chart con variantes por complejidad y exportación JSON abierta.',
                 ].map((obj, i) => (
                   <li key={i} className="flex items-start gap-3">
                     <code className="flex-shrink-0 px-1.5 py-0.5 rounded-lg bg-neon-cyan/10 border border-neon-cyan/20 text-neon-cyan text-[9px] font-black mt-0.5">0{i + 1}</code>

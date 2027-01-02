@@ -1,8 +1,8 @@
 # BACKEND_SYSTEM — Sistema de Backend de los Proyectos (Ciszu Network)
 
-Versión: 1.1.0
-Actualización: 2026-11-10
-Identificador: BACKEND_SYSTEM_V1.1.0_2026_08_14_ciszunetwork
+Versión: 1.1.1
+Actualización: 2027-01-02
+Identificador: BACKEND_SYSTEM_V1.1.1_2027_01_02_ciszunetwork
 
 > **Definición**: sistema que documenta el **backend** (lado servidor: base de datos, APIs,
 > auth, storage, autenticación) de los proyectos de Ciszu Network: qué servicios se usan,
@@ -339,5 +339,5 @@ Cada web tiene `src/app/api/*` para lógica serverless:
   problema existe; los descartados NO bloquean el futuro (transición limpia si aplican).
 - Detalle de investigación de cada herramienta en `FRONTEND_SYSTEM.md` §7.3 y `BACKEND_SYSTEM.md` §19-20.
 
-_Última revisión: 10 nov 2026._ Relacionado: `DB_SYSTEM.md`, `CDN_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `DB_SYSTEM.md`, `CDN_SYSTEM.md`,
 `AUTH_SYSTEM.md`, `SECURITY_PROTOCOLS.md`, `FRAMEWORKS_SYSTEM.md`, `FULL_STACK_SYSTEM.md`.

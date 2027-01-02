@@ -1,11 +1,10 @@
 CISZUKO ANTONY - DOCUMENTACIÓN OFICIAL
 Nombre: POLICY
-Versión: 2.0.0
-Actualización: 2026-07-28
-Identificador: POLICY_V2.0.0_2026_07_28_ciszukoantony
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: POLICY_V2.0.1_2027_01_02_ciszukoantony
 
 ---
-
 
 POLÍTICAS / POLICIES
 
@@ -24,7 +23,6 @@ POLÍTICA DE USO
 
 
 ---
-
 
 [ENGLISH]
 

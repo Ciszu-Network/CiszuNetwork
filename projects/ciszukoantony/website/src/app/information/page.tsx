@@ -15,6 +15,7 @@ import {
   SeasonInfoSection,
   type InfoLinkGroup,
   type InfoTheme,
+  InfoEcosystem2027,
 } from '@ciszu/ui';
 import { useDict, useI18n } from '@/components/providers/I18nProvider';
 import QuickDocks from '@/components/molecules/QuickDocks';
@@ -323,7 +324,7 @@ const TECH_STACK: Array<{
 const HERO_STATS = [
   { value: '01', label: 'Marca personal', sub: 'Ciszuko Antony' },
   { value: '4+', label: 'Proyectos', sub: 'Web, bot, juego y comunidad' },
-  { value: '62', label: 'Documentos', sub: 'Ingeniería verificable' },
+  { value: '20+', label: 'Documentos', sub: 'Técnicos y públicos en 4 formatos' },
   { value: '100%', label: 'Autoría propia', sub: 'Código, diseño y arte' },
 ];
 
@@ -408,7 +409,7 @@ const ORIGIN_STEPS = [
   },
   {
     title: 'Actualidad',
-    body: 'Hoy el portfolio reúne certificados, música, proyectos y documentación bajo una misma identidad visual y una misma firma.',
+    body: 'En 2027 el portfolio corre en Cloudflare Workers con fachada FreeDomain, CISZU ID con 2FA/passkeys, soporte con tickets reales y documentación sincronizada en 4 formatos (txt, md, docx y pdf).',
   },
 ];
 
@@ -452,6 +453,7 @@ export default function InformationPage() {
       <ScrollSpy
         items={[
           { id: 'hero', label: 'Inicio' },
+          { id: 'actualidad', label: 'Actualidad 2027' },
           { id: 'identidad', label: 'Identidad' },
           { id: 'temporada', label: 'Deco Tempo' },
           { id: 'color', label: 'Colorología' },
@@ -492,6 +494,8 @@ export default function InformationPage() {
             ))}
           </div>
         </section>
+
+        <InfoEcosystem2027 site="ciszukoantony" lang={lang} />
 
         <section id="identidad" className="scroll-mt-28 space-y-10">
           <SectionHeading

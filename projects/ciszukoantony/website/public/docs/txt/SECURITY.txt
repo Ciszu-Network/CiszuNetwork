@@ -1,44 +1,46 @@
 CISZUKO ANTONY - DOCUMENTACIÓN OFICIAL
 Nombre: SECURITY
-Versión: 2.0.0
-Actualización: 2026-07-28
-Identificador: SECURITY_V2.0.0_2026_07_28_ciszukoantony
--------------------------------------------------------------------------------
-
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: SECURITY_V2.0.1_2027_01_02_ciszukoantony
+--------------------------------------------------------------------------------
 SEGURIDAD / SECURITY
 
 [ESPAÑOL]
+SEGURIDAD DEL PORTFOLIO Y CUENTA
 
-SEGURIDAD DEL PORTFOLIO
+PRINCIPIOS:
+- Privacidad y mínimo privilegio.
+- Sin secretos en el repositorio público.
+- Validación de entradas, rate limiting en POST y CSP/IAST.
 
-SITIO WEB:
-- Portfolio estático — no procesa datos de usuario
-- No hay base de datos, autenticación ni formularios
-- Los enlaces externos usan HTTPS
+MEDIDAS IMPLEMENTADAS:
+- Cloudflare Workers con HTTPS forzado, cabeceras de seguridad y WAF/Turnstile.
+- Supabase con RLS en todas las tablas; Drizzle/Zod para validación.
+- CISZU ID 2027: contraseñas con hash, MFA (email OTP, SMS, TOTP, passkeys), 20 códigos de recuperación, tickets de un solo uso, API tokens con scopes y hash, historial de dispositivos/sesiones.
+- Eliminación de cuenta con 15 días de recuperación y anonimización multiesquema.
+- Testing accounts reales restringidas por web y con caducidad automática.
+- Dependencias auditadas en CI (pnpm audit, CodeQL, gitleaks, Semgrep).
 
-DEPENDENCIAS:
-- Mantener Next.js, React y dependencias actualizadas
-- Ejecutar npm audit regularmente
+REPORTE DE VULNERABILIDADES:
+Envía un correo a ciszunetwork@outlook.com con asunto "Seguridad". No divulgues el fallo públicamente hasta su resolución. No incluyas datos personales ni secretos en issues públicos.
 
-ASSETS:
-- Los logos e imágenes están en public/ (estáticos)
-- Los assets compartidos vía @ciszunetwork/cdn son de solo lectura
-
--------------------------------------------------------------------------------
-
+--------------------------------------------------------------------------------
 [ENGLISH]
+PORTFOLIO AND ACCOUNT SECURITY
 
-PORTFOLIO SECURITY
+PRINCIPLES:
+- Privacy and least privilege.
+- No secrets in the public repository.
+- Input validation, rate limiting on POST, and CSP/IAST.
 
-WEBSITE:
-- Static portfolio — does not process user data
-- No database, authentication, or forms
-- External links use HTTPS
+IMPLEMENTED MEASURES:
+- Cloudflare Workers with forced HTTPS, security headers, and WAF/Turnstile.
+- Supabase with RLS on all tables; Drizzle/Zod validation.
+- CISZU ID 2027: hashed passwords, MFA (email OTP, SMS, TOTP, passkeys), 20 recovery codes, single-use tickets, scoped hashed API tokens, device/session history.
+- Account deletion with 15-day recovery and multi-schema anonymization.
+- Real testing accounts restricted per website with automatic expiration.
+- Dependencies audited in CI (pnpm audit, CodeQL, gitleaks, Semgrep).
 
-DEPENDENCIES:
-- Keep Next.js, React, and dependencies updated
-- Run npm audit regularly
-
-ASSETS:
-- Logos and images are in public/ (static)
-- Shared assets via @ciszunetwork/cdn are read-only
+VULNERABILITY REPORTING:
+Email ciszunetwork@outlook.com with subject "Security". Do not disclose publicly until resolved. Never include personal data or secrets in public issues.

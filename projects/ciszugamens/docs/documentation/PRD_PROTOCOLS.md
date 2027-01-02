@@ -1,8 +1,8 @@
 ﻿# PRD_PROTOCOLS — Product Requirements Document (CiszuGamens)
 
-Versión: 1.0.0
-Actualización: 2026-10-23
-Identificador: PRD_PROTOCOLS_V1.0.0_2026_08_29_ciszugamens
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: PRD_PROTOCOLS_V1.0.1_2027_01_02_ciszugamens
 
 > **Definición**: Requisitos de producto para CiszuGamens (comunidad gaming + servidor Discord + landing web). Define qué se construye, para quién y por qué.
 
@@ -88,4 +88,4 @@ Identificador: PRD_PROTOCOLS_V1.0.0_2026_08_29_ciszugamens
 
 ---
 
-_Última revisión: 23 oct 2026._
+_Última revisión: 2027-01-02._

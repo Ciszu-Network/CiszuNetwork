@@ -1,12 +1,17 @@
 # PROJECT_STATE — Estado actual de CiszuGamens
 
-Versión: 1.0.0
-Actualización: 2026-10-23
-Identificador: PROJECT_STATE_V1.0.0_2026_08_29_ciszugamens
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: PROJECT_STATE_V1.0.1_2027_01_02_ciszugamens
 
 > **Definición**: estado vivo del proyecto CiszuGamens (comunidad gaming / servidor Discord). Se actualiza en cada sesión de trabajo.
 
 ---
+
+## Actualización 2027
+
+- Documentación del proyecto refrescada a 2027: `docs/documentation/` + reglas y directrices del servidor en txt, md, docx y pdf.
+- El servidor Discord sigue activo como comunidad oficial; el contenido y assets normalizados se mantienen en `content/`. La subida al CDN continúa dependiendo del token de Management API.
 
 ## Qué funciona ✅
 
@@ -45,4 +50,4 @@ Identificador: PROJECT_STATE_V1.0.0_2026_08_29_ciszugamens
 
 ---
 
-_Última revisión: 23 oct 2026._
+_Última revisión: 2027-01-02._

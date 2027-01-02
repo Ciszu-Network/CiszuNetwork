@@ -1,8 +1,8 @@
 # OPENCODE_SYSTEM — Comandos y Voz para OpenCode
 
-Versión: 3.1.0
-Actualización: 2026-12-26
-Identificador: OPENCODE_SYSTEM_V3.1.0_2026_12_26_ciszunetwork
+Versión: 3.1.1
+Actualización: 2027-01-02
+Identificador: OPENCODE_SYSTEM_V3.1.1_2027_01_02_ciszunetwork
 
 Sistema de comandos personalizados y voz bidireccional (STT/TTS) para la terminal opencode en Windows. **Estado actual: OpenCode V2 (API v2).** La voz fue portada a la API TUI V2 y está activa: `opencode plugin list` muestra el plugin local y el arranque registra 14 comandos.
 
@@ -313,6 +313,6 @@ es una acción válida de V2.
 - ntfy: `scripts/ntfy-notif.js` + doc `MONITORING_SYSTEM.md` / `REMOTE_CONTROL_SYSTEM.md`
 - MCP: `opencode.json` global (`C:\Users\fplay\.config\opencode\opencode.json`)
 
-_Última revisión: 26 dic 2026._ Relacionado: `LSP_PROTOCOLS.md`, `MCP_PROTOCOLS.md`,
+_Última revisión: 2027-01-02._ Relacionado: `LSP_PROTOCOLS.md`, `MCP_PROTOCOLS.md`,
 `FRAMEWORKS_SYSTEM.md`, `TESTING_SYSTEM.md`, `LOCAL_TESTING_PROTOCOLS.md`, `AGENTS.md` (§6.7),
 `REMOTE_CONTROL_SYSTEM.md`, `MONITORING_SYSTEM.md`, `MODELS_LLM_SYSTEM.md`.

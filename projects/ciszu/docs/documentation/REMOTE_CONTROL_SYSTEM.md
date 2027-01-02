@@ -1,8 +1,8 @@
 # REMOTE_CONTROL_SYSTEM — Control remoto con OpenCode App + Tailscale
 
-Versión: 3.0.1
-Actualización: 2026-12-11
-Identificador: REMOTE_CONTROL_SYSTEM_V3.0.1_2026_12_11_ciszunetwork
+Versión: 3.0.2
+Actualización: 2027-01-02
+Identificador: REMOTE_CONTROL_SYSTEM_V3.0.2_2027_01_02_ciszunetwork
 
 > **Sistema**: acceso remoto al agente OpenCode del PC desde el móvil usando **Tailscale**
 > y la **OpenCode App**. Ya no se usa una terminal SSH de terceros: el móvil se conecta
@@ -222,5 +222,5 @@ guardada.
 - `SECURITY_PROTOCOLS.md` — credenciales y firewall.
 - `AGENTS.md` §6.9 — coexistencia de agentes.
 
-_Última revisión: 22 nov 2026._ Relacionado: `OPENCODE_SYSTEM.md`, `MODELS_LLM_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `OPENCODE_SYSTEM.md`, `MODELS_LLM_SYSTEM.md`,
 `MONITORING_SYSTEM.md`, `SECURITY_PROTOCOLS.md`, `AGENTS.md`.

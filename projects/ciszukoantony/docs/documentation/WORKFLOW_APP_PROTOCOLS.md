@@ -1,8 +1,8 @@
 # Ciszuko Antony — Workflow de la app
 
 Version: 1.0.0
-Actualizacion: 2026-08-26
-Identificador: WORKFLOW_APP_ciszukoantony_PROTOCOLS_V1.0.0_2026_08_26_ciszunetwork
+Actualizacion: 2027-01-02
+Identificador: WORKFLOW_APP_ciszukoantony_PROTOCOLS_V1.0.0_2027_01_02_ciszunetwork
 
 > **Definicion**: Como actua Ciszuko Antony pagina a pagina y su ciclo de vida.
 
@@ -56,4 +56,4 @@ Identificador: WORKFLOW_APP_ciszukoantony_PROTOCOLS_V1.0.0_2026_08_26_ciszunetwo
 - Auth (login/registro/logout), partidas (MuzicMania), dashboard (CiszuBot).
 
 ---
-_Ultima revision: 10 nov 2026_. Relacionado: GLOBAL_SYSTEM, IMPLEMENTATION_PLAN.
+_Última revisión: 2027-01-02._ Relacionado: GLOBAL_SYSTEM, IMPLEMENTATION_PLAN.

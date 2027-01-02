@@ -1,8 +1,8 @@
 # PAYMENTS_SYSTEM — Metodología de pagos y donaciones de Ciszu Network
 
-Versión: 2.3.0
-Actualización: 2026-12-26
-Identificador: PAYMENTS_SYSTEM_V2.3.0_2026_12_26_ciszunetwork
+Versión: 2.3.1
+Actualización: 2027-01-02
+Identificador: PAYMENTS_SYSTEM_V2.3.1_2027_01_02_ciszunetwork
 
 > **Definición**: metodología de pagos y donaciones del ecosistema: matriz producto×método,
 > rieles por país (Venezuela), integración NOWPayments (paquete `@ciszunetwork/payments`),
@@ -318,6 +318,6 @@ packages/payments/
 - `SECURITY_PROTOCOLS.md`, `VAULT_SYSTEM.md`, `REVIEWS_SYSTEM.md`, `EMAILS_SYSTEM.md` —
   seguridad, credenciales, reseñas y correo transaccional.
 
-_Última revisión: 26 dic 2026 (v2.3.0)._ Relacionado: `MONETIZATION_MODELS_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `MONETIZATION_MODELS_SYSTEM.md`,
 `MONETIZATION_PROTOCOLS.md`, `STORE_ECONOMY_PLAN.md`, `ANALYTICS_SYSTEM.md`,
 `COMPANY_REGISTRATION_PLAN.md`, `TAX_PLAN.md`.

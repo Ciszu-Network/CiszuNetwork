@@ -1,16 +1,17 @@
-﻿MUZICMANIA - DOCUMENTACIÓN OFICIAL
+MUZICMANIA - DOCUMENTACIÓN OFICIAL
 Nombre: LICENSE
-Versión: 3.0.0
-Actualización: 2026-11-25
-Identificador: LICENSE_V3.0.0_2026_11_25_muzicmania
-------------------------------------------------------------
+Versión: 3.0.1
+Actualización: 2027-01-02
+Identificador: LICENSE_V3.0.1_2027_01_02_muzicmania
 
-# LICENCIA / LICENSE
+---
 
-MuzicMania es software libre y de código abierto bajo la **Licencia MIT**.
+LICENCIA / LICENSE
+
+MuzicMania es software libre y de código abierto bajo la Licencia MIT.
 Copyright (c) 2026 Ciszu Network — Ciszuko Antony (Francisco Garcia).
 
-## Español
+[ESPAÑOL]
 
 Se concede permiso, de forma gratuita, a cualquier persona que obtenga una copia
 de este software y de los archivos de documentación asociados (el "Software"),
@@ -30,7 +31,7 @@ DAÑO U OTRA RESPONSABILIDAD, YA SEA EN UNA ACCIÓN DE CONTRATO, AGRAVIO O DE OT
 MODO, QUE SURJA DE, FUERA DE O EN CONEXIÓN CON EL SOFTWARE O EL USO U OTROS
 TRATOS EN EL SOFTWARE.
 
-## English
+[ENGLISH]
 
 MIT License
 
@@ -54,13 +55,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## Terceros y contenido multimedia
+TERCEROS Y CONTENIDO MULTIMEDIA
 
-- Las dependencias de terceros (React, Next.js, Tailwind CSS, Tauri, WebKitGTK,
-  etc.) conservan sus propias licencias MIT/Apache/BSD.
+- Las dependencias de terceros conservan sus licencias MIT/Apache/BSD.
 - La música y los assets de terceros mantienen las licencias de sus autores
-  (NoCopyrightSounds, Creative Commons u otras). La licencia MIT de MuzicMania
-  no sustituye ni amplía esos derechos.
+  (NoCopyrightSounds, Creative Commons u otras).
 - La atribución a Ciszu Network — Ciszuko Antony debe conservarse en las copias
   del Software, tal como exige el aviso de copyright de la licencia MIT.
 

@@ -1,8 +1,8 @@
 ﻿# TARGET_AUDIENCE_PROTOCOLS — Público objetivo
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: TARGET_AUDIENCE_PROTOCOLS_V2.0.0_2026_08_13_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: TARGET_AUDIENCE_PROTOCOLS_V2.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: público objetivo del ecosistema por producto (ago 2026): perfil general,
 > audiencias por producto, perfiles de usuario, datos de uso y reglas de segmentación.
@@ -21,7 +21,7 @@ Definición del público al que apunta Ciszu Network por producto (ago 2026). Ba
 | Producto | Audiencia |
 | -------- | --------- |
 | **MuzicMania** | Gamers/jugadores de ritmo; fans de música propia; usuarios Windows (instalador .exe Tauri) + web. |
-| **CiszuBot** | Admins y miembros de servidores de Discord (comunidades de habla hispana); 72 comandos (diversión, economía, música, niveles, moderación). |
+| **CiszuBot** | Admins y miembros de servidores de Discord (comunidades de habla hispana); 179 comandos (diversión, economía, música, niveles, moderación). |
 | **CiszukoAntony** (portfolio) | Clientes/colaboradores potenciales (diseño, arte, música), fans de la marca, reclutadores; contenido bilingüe. |
 | **CiszuNetwork** (web principal) | Marca/ecosistema: público general interesado en el universo Ciszu; enlace central a todos los productos. |
 
@@ -78,7 +78,7 @@ Definición del público al que apunta Ciszu Network por producto (ago 2026). Ba
 - **Contexto**: administra uno o más servidores de Discord de habla hispana.
 - **Objetivos**: automatizar moderación, dar economía/música/niveles a su comunidad.
 - **Dolores**: bots que caen, configs complejas, comandos con permisos confusos.
-- **Mensaje clave**: "Invita a Discord y dale vida a tu servidor" (72 comandos).
+- **Mensaje clave**: "Invita a Discord y dale vida a tu servidor" (179 comandos).
 
 ### El creador de contenido (edad 18–25)
 - **Contexto**: hace música/arte/gameplay; activo en TikTok, IG y Discord.
@@ -213,5 +213,5 @@ hacia el mercado global.
 Solo si hay datos que lo justifiquen (ver "Reglas de segmentación" y
 `BUSINESS_SYSTEM.md`). Validar antes de invertir tiempo de marketing.
 
-_Última revisión: 10 nov 2026._ Relacionado: `BUSINESS_SYSTEM.md`, `ANALYTICS_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `BUSINESS_SYSTEM.md`, `ANALYTICS_SYSTEM.md`,
 `ONLINE_SERVICES_SYSTEM.md`, `CONTACTS_PROTOCOLS.md`.

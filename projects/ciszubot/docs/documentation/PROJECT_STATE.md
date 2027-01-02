@@ -1,12 +1,21 @@
 ﻿# PROJECT_STATE — Estado de CiszuBot
 
-Versión: 1.1.1
-Actualización: 2026-12-27
-Identificador: PROJECT_STATE_V1.1.2_2026_12_27_ciszunetwork
+Versión: 1.1.2
+Actualización: 2027-01-02
+Identificador: PROJECT_STATE_V1.1.2_2027_01_02_ciszunetwork
 
 > **Definición**: estado actual del proyecto **CiszuBot** (bot de Discord + landing web +
 > base de datos Supabase): componente, estado y notas. Documento vivo: se actualiza en cada
 > sesión. Solo lo edita Ciszuko Antony.
+
+
+## Actualización 2027 (2 Ene 2027)
+
+- **Bot v3.20.4 / paquete 3.4.0:** 179 comandos registrados (100 slash activos por el límite de Discord API), 13 categorías y heartbeat cada 60 s. Desplegado 24/7 en Bot-Hosting con bundle Linux reconstruido (binding `davey` gnu, autoPull de GitHub desactivado para no pisar el bundle).
+- **Correcciones de producción:** `marry`/`marrysettings` leen y escriben `ciszubot.user_preferences` (fin del error de UUID); `configService` propaga errores de escritura y no deja caché falsa; los cambios de idioma (`setlang`, `help`, `hello`, menús) usan el idioma nuevo al instante; preview de Markdown resuelve canales, pings, roles y emojis custom; `DiscordMarkdownField` mueve emoji/ping/canal junto a código.
+- **Dashboard y stats:** creación/edición de canales contador vía `bot_actions` (`counter_create`/`counter_edit`/`counter_sync`), autoguardado al crear canal, modal reutilizable «Requiere permisos» con re-invitación y comprobación real de permisos del bot.
+- **Web y soporte:** landing activa en Cloudflare Workers (bot.ciszu.run.place); estado del bot con polling de 60 s, refresh en foco/visibilidad/online y tolerancia de 5 min con compensación de reloj; header sin colisión Invite/Information; soporte/contacto/feedback con tickets reales, email y referencia; ayuda/FAQ/información actualizadas a 2027; documentación en 4 formatos sincronizada a public/docs.
+- **Cuenta y seguridad:** integración con CISZU ID 2027 (2FA/passkeys/API tokens, eliminación 15 días con recuperación, testing accounts reales restringidas por web).
 
 ## Perfil de marcas y cuentas bot (26 Dic 2026)
 
@@ -18,9 +27,9 @@ Identificador: PROJECT_STATE_V1.1.2_2026_12_27_ciszunetwork
 
 | Componente | Estado | Notas |
 |---|---|---|
-| Website (Next.js) | ✅ Build OK / ⛔ caída en producción | Landing neon + dashboard OAuth (config por servidor) — build OK; `ciszubot.vercel.app` responde HTTP 402 `DEPLOYMENT_DISABLED` por la pausa de Vercel |
-| Bot (Discord.js) | ✅ Listo | v3.4.0 — TypeScript, 72 comandos (slash + prefijo `cz!`), heartbeat Supabase |
-| Comandos | ✅ 72 | 9 categorías: Configuración, Diversión, Economía, Información, Moderación, Música, Niveles, Social, Utilidad |
+| Website (Next.js) | ✅ Activa en Cloudflare Workers | Landing neon + dashboard OAuth (config por servidor) en bot.ciszu.run.place; Vercel queda como respaldo pausado |
+| Bot (Discord.js) | ✅ Activo 24/7 | Runtime v3.20.4 (paquete 3.4.0) — TypeScript, 179 comandos registrados, heartbeat Supabase en Bot-Hosting |
+| Comandos | ✅ 179 | 13 categorías; 100 slash activos en Discord; prefijo `cz!` y alias |
 | Slash commands JSON | ✅ Listo | `commands.json` (canónico) + `docs/slash-commands.json`/`.md` — regenerables con `scripts/generate-commands.js` |
 | Migración 14 | ✅ Aplicada | 13 tablas en `ciszubot` (guild_configs, wallets, transactions, shop_items, inventory, levels, warns, tickets, giveaways, afk, alliances, discord_users, snipes) |
 | Economía | ✅ | balance/daily/give/gamble/slot/deposit/withdraw/leaderboard/shop/buy (wallets + transactions) |
@@ -28,11 +37,11 @@ Identificador: PROJECT_STATE_V1.1.2_2026_12_27_ciszunetwork
 | Música | ✅ | play/skip/queue/stop/loop/pause/resume — @discordjs/voice + play-dl (requiere ffmpeg, ya en Dockerfile) |
 | Tickets | ✅ | setup tickets, botones ticket_create/ticket_close |
 | Bot lists API | ✅ Top.gg aceptado (27 dic 2026) | Bot aprobado y listado en Top.gg (`top.gg/bot/1395532235872141312`). `botlists.ts` publica stats vía AutoPoster y el webhook `POST /api/votes` (firma v1 HMAC o token v0, recompensa 500 monedas) está listo. Pendiente configurar `TOP_GG_TOKEN`, `TOP_GG_WEBHOOK_SECRET` y `TOPGG_REWARD_GUILD_ID` en el despliegue; `DISCORDBOTLIST_TOKEN` sigue pendiente |
-| Dashboard web | ✅ Build OK / ⛔ no accesible | OAuth Discord (cookie HMAC), `/dashboard` + `/dashboard/[guildId]` + API `/api/dashboard/[guildId]`. Requiere registrar callback `https://ciszubot.vercel.app/api/auth/discord/callback` en el Developer Portal y que Vercel vuelva a servir la web |
-| Producción Vercel | ⛔ Bloqueada | Las 4 URLs del ecosistema responden HTTP 402 `DEPLOYMENT_DISABLED` (13 nov 2026); sin nuevos deploys |
+| Dashboard web | ✅ Operativo | Cloudflare Workers, OAuth Discord (cookie HMAC), `/dashboard` + `/dashboard/[guildId]`, cola `bot_actions`, stats con autoguardado y modal de permisos |
+| Producción Cloudflare | ✅ Activa | 4 webs en Cloudflare Workers + fachada FreeDomain; Vercel queda como respaldo pausado (`VERCEL_PAUSED=true`) |
 | Env vars Vercel | ✅ Añadidas | DISCORD_BOT_TOKEN, DISCORD_CLIENT_ID, SUPABASE_SERVICE_ROLE_KEY, SESSION_SECRET, NEXT_PUBLIC_SITE_URL (producción) |
-| 24/7 hosting | ❌ Pendiente | Ver `VPS_PLAN.md` (ciszu) — recomendación Oracle Free Tier |
-| Documentación | ✅ Completa | Todos los formatos |
+| 24/7 hosting | ✅ Activo | Bot-Hosting.net con bundle pre-construido Linux, heartbeat fresco y autoPull desactivado |
+| Documentación | ✅ Actualizada 2027 | documentation + txt/md/docx/pdf sincronizados |
 | documentation | ✅ Completo | Archivos con estructura completa |
 | public/docs/ | ✅ Creado | En website/public/docs/ |
 | Shigamens Server Docs | ✅ Incluidas | Reglas y directrices |
@@ -60,4 +69,6 @@ Identificador: PROJECT_STATE_V1.1.2_2026_12_27_ciszunetwork
 - **Package Manager**: pnpm
 - **Backend**: Supabase (PostgreSQL + Auth + Storage)
 
-ÚLTIMA ACTUALIZACIÓN: 2026-12-27
+ÚLTIMA ACTUALIZACIÓN: 2027-01-02
+
+_Última revisión: 2027-01-02._

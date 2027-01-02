@@ -1,8 +1,8 @@
 # PUBLISHER_SYSTEM — Sistema de Publicación y Distribución (Ciszu Network)
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: PUBLISHER_SYSTEM_V1.0.0_2026_08_30_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: PUBLISHER_SYSTEM_V1.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: pipeline end-to-end de publicación de contenido (web, docs, assets, social, releases) para el ecosistema Ciszu Network. Define automatizaciones, validaciones, flujos y gobernanza.
 
@@ -274,4 +274,4 @@ pnpm notify "🚀 **Nuevo release v3.2.0**\n\nMuzicMania: nuevo modo ranked + 5 
 
 ---
 
-_Última revisión: 10 nov 2026._
+_Última revisión: 2027-01-02._

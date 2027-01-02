@@ -1,8 +1,8 @@
 # OAUTH_SYSTEM — Acceso externo (Google/GitHub) del ecosistema
 
-Versión: 1.4.0
-Actualización: 2026-12-20
-Identificador: OAUTH_SYSTEM_V1.4.0_2026_12_20_ciszunetwork
+Versión: 1.4.1
+Actualización: 2027-01-02
+Identificador: OAUTH_SYSTEM_V1.4.1_2027_01_02_ciszunetwork
 
 > **Definición**: reglas y arquitectura del acceso con proveedores externos (OAuth) en las
 > webs de Ciszu Network. El OAuth **autentica** cuentas existentes y **registra** cuentas
@@ -241,3 +241,5 @@ nuevo, sin bloqueo beta), callback del launcher sin `about:blank` (cierre seguro
 mensaje manual), GitHub sin `allow_signup=false` y correo verificado prioritario.
 Relacionados: `LOGIN_REGISTER_PROTOCOLS.md`, `AUTH_SYSTEM.md`, `SITE_ROUTING_SYSTEM.md`,
 `SECURITY_PROTOCOLS.md`, `ACCOUNT_SYSTEM.md`._
+
+_Última revisión: 2027-01-02._

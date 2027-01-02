@@ -1,11 +1,10 @@
 CISZUBOT - DOCUMENTACIÓN OFICIAL
 Nombre: TERMS_AND_CONDITIONS
-Versión: 2.5.5
-Actualización: 2026-07-28
-Identificador: TERMS_AND_CONDITIONS_V2.5.5_2026_07_28_ciszubot
+Versión: 2.5.6
+Actualización: 2027-01-02
+Identificador: TERMS_AND_CONDITIONS_V2.5.6_2027_01_02_ciszubot
 
 ---
-
 
 TÉRMINOS Y CONDICIONES / TERMS AND CONDITIONS
 
@@ -32,7 +31,6 @@ Estos términos pueden modificarse. El uso continuado implica aceptación.
 
 
 ---
-
 
 [ENGLISH]
 

@@ -1,7 +1,7 @@
 # VERCEL_USAGE_PLAN — Límites, pausa y prevención de consumo
 
 **Versión:** 1.4
-**Actualización:** 2026-12-23
+**Actualización:** 2027-01-02
 **Identificador:** VERCEL_USAGE_PLAN
 **Definición:** diagnóstico y plan operativo para la pausa por fair use de Vercel, causas del consumo, recuperación y reglas para no volver a exceder los límites del plan Hobby.
 
@@ -567,3 +567,5 @@ dominios/multiproveedor y roadmap: **`HOSTING_ROADMAP_PLAN.md`**.
 ---
 
 _Última revisión: 18 dic 2026. Segundo bloqueo por Fluid Active CPU (4h58m/4h); `VERCEL_PAUSED=true`; optimizaciones de caché/polling/edgeGuard y hobby block activo en las 4 webs; ver `HOSTING_ROADMAP_PLAN.md` para simulación de métricas, comparativa de plataformas y roadmap gratis._
+
+_Última revisión: 2027-01-02._

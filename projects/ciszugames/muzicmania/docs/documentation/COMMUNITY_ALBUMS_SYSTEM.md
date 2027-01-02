@@ -1,8 +1,8 @@
 # COMMUNITY_ALBUMS_SYSTEM — Álbumes y niveles comunitarios de MuzicMania
 
 **Versión:** 1.0.0
-**Actualización:** 2026-12-27
-**Identificador:** COMMUNITY_ALBUMS_SYSTEM_V1.0.0_2026_12_27_muzicmania
+**Actualización:** 2027-01-02
+**Identificador:** COMMUNITY_ALBUMS_SYSTEM_V1.0.0_2027_01_02_muzicmania
 **Definición:** sistema real de álbumes y niveles comunitarios de MuzicMania con audio y portada propios, autoría real, metadatos, licencia, permisos por álbum (`open_public`, `closed_public`, `private`), panel de gestión con modales, editor Rhythmor ampliado, reproducción de audio comunitario y etiqueta exclusiva «Muzicmania oficial» para niveles oficiales.
 
 **Estado (27 dic 2026):** implementado localmente. Migración `20261226000007_muzicmania_community_albums_levels.sql` aplicada en Supabase (tablas `community_albums`, `community_album_members`, columnas nuevas en `custom_levels` y bucket `muzicmania-community`). APIs, editor, panel de álbumes, librería y reproducción ampliados; E2E de API y Playwright de UI verificados en local. Cambios pendientes de commit/push según instrucción del usuario.
@@ -217,4 +217,4 @@ Migración local aplicada con el helper de SQL; para producción, aplicar `20261
 
 `SEASON_SYSTEM.md` · `TAURI_SYSTEM.md` · `DOCUMENTATION_SYSTEM.md` · `API_TOKENS_SYSTEM.md` · `SECURITY_PROTOCOLS.md` · `MEDIA_FORMATS_SYSTEM.md` · `CONTENT_PROTOCOLS` / `SECURITY_PROTOCOLS.md` (moderación y contenido).
 
-_Última revisión: 27 dic 2026. Implementado y probado localmente; pendiente de commit/push según instrucción del usuario._
+_Última revisión: 2027-01-02._

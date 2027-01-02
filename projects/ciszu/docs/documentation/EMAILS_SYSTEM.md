@@ -1,8 +1,8 @@
 # EMAILS_SYSTEM — Emails transaccionales (Supabase hoy → Resend con dominio)
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: EMAILS_SYSTEM_V2.0.0_2026_08_13_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: EMAILS_SYSTEM_V2.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: sistema de emails transaccionales del ecosistema. Estado: Supabase Auth
 > SMTP hoy (sin dominio), Resend como único proveedor cuando exista dominio. Brevo descartado.
@@ -260,7 +260,7 @@ El ecosistema deja preparado el canal SMS sin depender de un proveedor concreto:
 - **Activación**: añadir al vault + Vercel `SMS_PROVIDER` (y `SMS_API_KEY` si no es Textbelt) y
   llamar `sendSms()` desde los flujos que lo requieran (p. ej. avisos anticheat o seguridad).
 
-_Última revisión: 10 nov 2026._ Relacionado: `DOMAINS_SYSTEM.md`, `PAYMENTS_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `DOMAINS_SYSTEM.md`, `PAYMENTS_SYSTEM.md`,
 `CLOUDFLARE_SYSTEM.md`, `VAULT_SYSTEM.md`.
 
 ## Emails propios con marca (19 sep 2026)

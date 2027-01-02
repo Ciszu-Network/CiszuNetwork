@@ -1,8 +1,8 @@
 # LINUX_SYSTEM — Ecosistema híbrido Windows + Fedora
 
-Versión: 1.3.0
-Actualización: 2026-12-26
-Identificador: LINUX_SYSTEM_V1.3.0_2026_12_26_ciszunetwork
+Versión: 1.3.1
+Actualización: 2027-01-02
+Identificador: LINUX_SYSTEM_V1.3.1_2027_01_02_ciszunetwork
 
 > **Definición**: estrategia y estado del soporte de Linux (Fedora 45 KDE) en
 > Ciszu Network: arranque dual, shell híbrido PowerShell/zsh, toolchain,
@@ -355,3 +355,5 @@ _Última revisión: 26 dic 2026 (v1.3.0). Relacionados: `GLOBAL_SYSTEM.md`,
 `TOOLS_SYSTEM.md`, `APP_ALTERNATIVES_PLAN.md`, `INSTALLERS_SYSTEM.md`,
 `REMOTE_CONTROL_SYSTEM.md`, `INSTALLERS_SYSTEM.md`,
 `shared/docs/linux/AGENT_LINUX_SETUP_REPORT.md`._
+
+_Última revisión: 2027-01-02._

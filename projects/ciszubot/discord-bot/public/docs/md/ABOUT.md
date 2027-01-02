@@ -1,58 +1,74 @@
 CISZUBOT - DOCUMENTACIÓN OFICIAL
 Nombre: ABOUT
-Versión: 2.5.5
-Actualización: 2026-07-28
-Identificador: ABOUT_V2.5.5_2026_07_28_ciszubot
+Versión: 2.5.6
+Actualización: 2027-01-02
+Identificador: ABOUT_V2.5.6_2027_01_02_ciszubot
 
 ---
 
 SOBRE CISZUBOT / ABOUT CISZUBOT
 
 [ESPAÑOL]
-Ciszubot es un bot de Discord en español con 12 comandos de información,
-utilidad, diversión y sociales. Moderno, rápido y fácil de usar.
+Ciszubot es el bot de Discord oficial de Ciszu Network: un bot multipropósito en español (con soporte multi-idioma) para comunidad, moderación, economía, música, niveles y utilidades. Es gratuito y funciona 24/7 en producción.
 
-Desarrollado con Node.js y Discord.js v14, Ciszubot responde tanto al
-prefijo tradicional cz! como a los comandos de barra (slash commands) de
-Discord, ofreciendo una experiencia completa y accesible para todos los
-servidores.
+VERSIÓN Y DESPLIEGUE (ENERO 2027)
+- Runtime del bot: v3.20.4 (reportado en bot_status); paquete Node.js: 3.4.0.
+- Hosting 24/7 en Bot-Hosting con bundle Linux preconstruido y heartbeat cada 60 s hacia Supabase.
+- Website y dashboard OAuth en Cloudflare Workers: bot.ciszu.run.place.
+- Repositorio: projects/ciszubot (discord-bot + website).
 
-COMANDOS DISPONIBLES (12):
+COMANDOS Y CATEGORÍAS
+- 179 comandos registrados en 13 categorías y 100 slash commands activos (límite de Discord).
+- Prefijo cz! configurable + slash commands + alias en español.
+- Categorías: Configuración, Diversión, Economía, Información, Moderación, Música, Niveles, Social, Utilidad, Presentación, Secreto, General y +18.
 
-- Información: help, profile, serverinfo
-- Utilidad: ping, pong, test
-- Diversión: say, directsay, confess, 8ball
-- Social: hi, bye
+FUNCIONES PRINCIPALES
+- Economía: work, daily, gamble, slot, moneda personalizable, drops reclamables y recompensas.
+- Comunidad: bienvenidas/despedidas, invites con recompensas, starboard, canales de voz privados, reenvío de emojis sin Nitro, alianzas y sistema de casamiento (marry/divorce/partner).
+- Moderación: Automod (enlaces, invites, mayúsculas, palabras prohibidas, spam, flood), cooldowns, sanciones y registros de auditoría.
+- Música, niveles con roles configurables, tickets con categorías/formularios, encuestas, sorteos y contadores.
+- Dashboard OAuth: configuración por servidor, cola bot_actions, estadísticas con autoguardado, modal de permisos y editor Markdown con vista previa.
+- i18n: es-Latam, es-ES, en-US y en-UK con cambio inmediato en comandos y embeds.
+- Integración CISZU ID 2027: MFA/passkeys, API tokens, eliminación con recuperación de 15 días y testing accounts reales restringidas por web.
 
-CARACTERÍSTICAS:
+ESTADO
+Activo en producción. Web, documentación y ayuda actualizadas a 2027.
 
-- Prefijo: cz! (configurable)
-- Slash commands: Todos los comandos disponibles como /comando
-- Embeds con paleta de colores índigo y violeta
-- Panel de administración Express con estadísticas en vivo
-- Logging a consola y archivo
+CONTACTO
+- Web: bot.ciszu.run.place
+- Email: ciszunetwork@outlook.com
+- Discord: servidor oficial de Ciszu Network
+
 
 ---
 
 [ENGLISH]
-Ciszubot is a Spanish-language Discord bot with 12 commands for information,
-utility, fun, and social interaction. Modern, fast, and easy to use.
+Ciszubot is the official Ciszu Network Discord bot: a multi-purpose bot in Spanish (with multi-language support) for community, moderation, economy, music, levels, and utilities. It is free and runs 24/7 in production.
 
-Developed with Node.js and Discord.js v14, Ciszubot responds to both the
-traditional cz! prefix and Discord's slash commands, offering a complete
-and accessible experience for all servers.
+VERSION AND DEPLOYMENT (JANUARY 2027)
+- Bot runtime: v3.20.4 (reported in bot_status); Node.js package: 3.4.0.
+- 24/7 hosting on Bot-Hosting with a prebuilt Linux bundle and a 60 s heartbeat to Supabase.
+- Website and OAuth dashboard on Cloudflare Workers: bot.ciszu.run.place.
+- Repository: projects/ciszubot (discord-bot + website).
 
-AVAILABLE COMMANDS (12):
+COMMANDS AND CATEGORIES
+- 179 registered commands across 13 categories and 100 active slash commands (Discord limit).
+- Configurable cz! prefix + slash commands + Spanish aliases.
+- Categories: Configuration, Fun, Economy, Information, Moderation, Music, Levels, Social, Utility, Presentation, Secret, General, and +18.
 
-- Information: help, profile, serverinfo
-- Utility: ping, pong, test
-- Fun: say, directsay, confess, 8ball
-- Social: hi, bye
+MAIN FEATURES
+- Economy: work, daily, gamble, slot, custom currency, claimable drops, and rewards.
+- Community: welcomes/goodbyes, invite rewards, starboard, private voice channels, Nitro-free emoji reposting, alliances, and marriage system (marry/divorce/partner).
+- Moderation: Automod (links, invites, caps, banned words, spam, flood), cooldowns, sanctions, and audit logs.
+- Music, levels with configurable roles, categorized tickets with forms, polls, giveaways, and counters.
+- OAuth dashboard: per-server configuration, bot_actions queue, auto-saved stats, permissions modal, and Markdown editor with preview.
+- i18n: es-Latam, es-ES, en-US, and en-UK with instant switching in commands and embeds.
+- CISZU ID 2027 integration: MFA/passkeys, API tokens, 15-day account deletion recovery, and real testing accounts restricted per website.
 
-FEATURES:
+STATUS
+Active in production. Website, documentation, and help updated for 2027.
 
-- Prefix: cz! (configurable)
-- Slash commands: All commands available as /command
-- Embeds with indigo and violet color palette
-- Express admin panel with live statistics
-- Console and file logging
+CONTACT
+- Web: bot.ciszu.run.place
+- Email: ciszunetwork@outlook.com
+- Discord: official Ciszu Network server

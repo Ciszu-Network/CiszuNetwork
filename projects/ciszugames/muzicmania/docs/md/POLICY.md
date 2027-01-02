@@ -1,11 +1,12 @@
-﻿MUZICMANIA - DOCUMENTACIÓN OFICIAL
+MUZICMANIA - DOCUMENTACIÓN OFICIAL
 Nombre: POLICY
-Versión: 2.0.0
-Actualización: 2026-06-10
-Identificador: POLICY_V2.0.0_2026_02_08_muzicmania
-------------------------------------------------------------
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: POLICY_V2.0.1_2027_01_02_muzicmania
 
-# POLÃTICAS LEGALES / LEGAL POLICIES
+---
+
+POLÍTICAS LEGALES / LEGAL POLICIES
 
 [ESPAÑOL]
 Última actualización: 10 de Junio, 2026
@@ -18,7 +19,8 @@ Identificador: POLICY_V2.0.0_2026_02_08_muzicmania
 6. Transparencia: Rankings basados 100% en habilidad.
 7. Anti-Comercial: Prohibida la venta de cuentas o servicios.
 
-------------------------------------------------------------
+
+---
 
 [ENGLISH]
 Last updated: June 10, 2026

@@ -1,8 +1,8 @@
 # ORM_SYSTEM — Drizzle ORM (capa de datos server-side)
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: ORM_SYSTEM_V1.0.0_2026_08_14_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: ORM_SYSTEM_V1.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: documenta el ORM oficial de Ciszu Network (**Drizzle ORM** vía `@ciszunetwork/db`),
 > cómo se definen los schemas, cómo se usa el cliente server-only y la frontera con
@@ -199,5 +199,5 @@ tengan queries server-side que lo ameriten (hoy usan Supabase para contenido pú
 
 ---
 
-_Última revisión: 10 nov 2026._ Relacionado: `DB_SYSTEM.md`, `PACKAGES_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `DB_SYSTEM.md`, `PACKAGES_SYSTEM.md`,
 `BACKEND_SYSTEM.md`, `FULL_STACK_SYSTEM.md`, `SECURITY_PROTOCOLS.md`.

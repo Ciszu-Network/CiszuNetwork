@@ -1,8 +1,8 @@
 # MUZIC_IDENTITY_SYSTEM — Terminología, moneda e identidad de MuzicMania
 
 **Versión:** 1.0.0
-**Actualización:** 2026-12-12
-**Identificador:** MUZIC_IDENTITY_SYSTEM_V1.0.0_2026_12_12_ciszunetwork
+**Actualización:** 2027-01-02
+**Identificador:** MUZIC_IDENTITY_SYSTEM_V1.0.0_2027_01_02_ciszunetwork
 **Definición:** términos oficiales de MuzicMania, moneda Beatz, tienda Twangies, temas, rangos, dificultades y reglas de uso en web, juego y launcher.
 
 ---
@@ -107,3 +107,5 @@ Los valores internos de los charts siguen siendo `Easy/Normal/Hard/Expert`; `dif
 - Pendiente: sustituir los textos históricos de changelog que mencionan nombres antiguos y ampliar la tienda con pasarelas cuando se habiliten.
 
 _Última revisión: 12 dic 2026. Relacionados: `STORE_ECONOMY_PLAN.md`, `STORE_ECONOMY_PHASE1_IMPLEMENTATION_PLAN.md`, `FRONTEND_SYSTEM.md`._
+
+_Última revisión: 2027-01-02._

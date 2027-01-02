@@ -1,8 +1,8 @@
 ﻿# HEALTH_AND_SAFETY_PROTOCOLS — Salud y bienestar laboral
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: HEALTH_AND_SAFETY_PROTOCOLS_V2.0.0_2026_08_13_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: HEALTH_AND_SAFETY_PROTOCOLS_V2.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: protocolos de salud física y mental del fundador (empresa unipersonal):
 > ergonomía, pausas, sueño, hidratación y límites de sesión para sostener el ecosistema.
@@ -212,5 +212,5 @@ nuevos síntomas, ajustar la rutina; si hay cambios en el entorno (nuevo equipo,
 mudanza, plan VPS), actualizar las recomendaciones de seguridad eléctrica y
 postura.
 
-_Última revisión: 10 nov 2026._ Relacionado: `SCHEDULE_PROTOCOLS.md`,
+_Última revisión: 2027-01-02._ Relacionado: `SCHEDULE_PROTOCOLS.md`,
 `REMOTE_CONTROL_SYSTEM.md`, `VAULT_SYSTEM.md`, `VPS_PLAN.md`.

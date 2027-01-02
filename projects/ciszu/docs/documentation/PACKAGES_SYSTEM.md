@@ -1,8 +1,8 @@
 ﻿# PACKAGES_SYSTEM — Sistema de Paquetes Compartidos (Ciszu Network)
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: PACKAGES_SYSTEM_V1.0.0_2026_08_13_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: PACKAGES_SYSTEM_V1.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: sistema que documenta los **paquetes compartidos** del monorepo (`packages/`):
 > qué hace cada uno, quién lo consume, cómo se publica/usa en el workspace y las reglas para
@@ -278,6 +278,6 @@ Bot, webs y scripts (server)
 | **Peer deps** | React/Next como peer cuando el paquete es UI |
 | **Sin bundlers** | El paquete exporta TS/ESM; el bundler de la app resuelve |
 
-_Última revisión: 10 nov 2026._ Relacionado: `FRONTEND_SYSTEM.md`, `BACKEND_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `FRONTEND_SYSTEM.md`, `BACKEND_SYSTEM.md`,
 `FULL_STACK_SYSTEM.md`, `CDN_SYSTEM.md`, `EMAILS_SYSTEM.md`, `PAYMENTS_SYSTEM.md`,
 `SECURITY_PROTOCOLS.md`, `TESTING_SYSTEM.md`.

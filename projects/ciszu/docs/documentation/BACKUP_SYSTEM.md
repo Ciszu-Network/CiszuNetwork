@@ -1,7 +1,7 @@
 ﻿# Sistema de Backup Cloud — Ciszu Network
 
 > Fecha: 2026-09-05 · Tarea #3 del TODO.md
-> Estado: ✅ Implementado y en uso (rclone → `ciszu-backup`). Actualizado: 2026-12-10.
+> Estado: ✅ Implementado y en uso (rclone → `ciszu-backup`). Actualizado: 2027-01-02.
 
 ## Problema
 
@@ -357,4 +357,4 @@ no encontraba `E:\...run-hidden.vbs`). Mismo patrón aplicado a `Ciszu SSH Login
   `--check` (verificar integridad), `rclone size ciszu-backup:CiszuNetwork --json` (progreso).
   Medios: `pnpm media:inventory` (foto con SHA-256) y `pnpm media:check` (detecta faltantes).
 
-_Última revisión: 10 dic 2026._ Relacionado: `TOOLS_SYSTEM.md`, `SECURITY_PROTOCOLS.md`.
+_Última revisión: 2027-01-02._ Relacionado: `TOOLS_SYSTEM.md`, `SECURITY_PROTOCOLS.md`.

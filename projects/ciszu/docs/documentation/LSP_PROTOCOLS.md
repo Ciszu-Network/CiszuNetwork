@@ -1,8 +1,8 @@
 # LSP_PROTOCOLS — LSP en editores y verificación (OpenCode V2)
 
-Versión: 2.1.0
-Actualización: 2026-12-26
-Identificador: LSP_PROTOCOLS_V2.1.0_2026_12_26_ciszunetwork
+Versión: 2.1.1
+Actualización: 2027-01-02
+Identificador: LSP_PROTOCOLS_V2.1.1_2027_01_02_ciszunetwork
 
 > **Definición**: estado del Language Server Protocol (LSP) en el ecosistema tras migrar a
 > OpenCode V2, catálogo de servidores LSP que siguen activos en los editores y reglas de
@@ -220,5 +220,5 @@ El comando debe devolver solo referencias históricas/documentales, nunca config
 | 2026-11-22 | Migración a OpenCode V2: LSP retirado del agente; se conserva el LSP de los editores y la verificación por comando. Configuración V1 eliminada de `opencode.json`. |
 | 2026-12-26 | Linux: servidores LSP standalone instalados y enlazados en `~/.local/bin` (TS/ESLint/JSON/CSS/HTML/YAML/Bash/Tailwind/Python/Rust/Lua/Dockerfile/C-C++ `clangd`/Ruff); OpenCode V2 sigue sin LSP. |
 
-_Última revisión: 26 dic 2026 (v2.1.0)._ Relacionado: `OPENCODE_SYSTEM.md`, `AGENTS.md`,
+_Última revisión: 2027-01-02._ Relacionado: `OPENCODE_SYSTEM.md`, `AGENTS.md`,
 `FRAMEWORKS_SYSTEM.md`, `TESTING_SYSTEM.md`, `LOCAL_TESTING_PROTOCOLS.md`, `MCP_PROTOCOLS.md`.

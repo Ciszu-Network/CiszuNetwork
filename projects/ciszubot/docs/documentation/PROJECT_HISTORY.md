@@ -1,4 +1,10 @@
-# Historial del Proyecto CiszuBot
+﻿# Historial del Proyecto CiszuBot
+
+
+## 2 de Enero, 2027
+
+- **TODOs cerrados:** `DiscordMarkdownField` con emoji/ping/canal en la barra superior y vista previa completa de canales, menciones y emojis; `configService` sin silenciar fallos de upsert e invalidando caché; `setlang`, `help`, `hello`, menús y errores traducidos + `dist` reconstruido; heartbeat con polling 60 s, foco/visibilidad/online y tolerancia 5 min; comando casamiento corregido en `user_preferences`; stats con canales creados/editados vía `bot_actions`, autoguardado y modal reutilizable de permisos; header sin colisión Invite/Information y sin encabezado duplicado.
+- **Despliegue:** Bot actualizado en Bot-Hosting (179 comandos, 100 slash activos, heartbeat activo); web en Cloudflare Workers. Reconocimiento 2FA/CISZU ID 2027, testing accounts reales por web, soporte/contacto/feedback con tickets reales y ayuda/FAQ/información actualizadas.
 
 ## 26 de Diciembre, 2026
 
@@ -33,4 +39,4 @@
 ### Pendiente
 - Implementación del bot en `discord/` (pendiente de crear).
 
-_Última revisión: 13 nov 2026._
+_Última revisión: 2027-01-02._

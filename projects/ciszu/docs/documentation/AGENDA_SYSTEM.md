@@ -1,8 +1,8 @@
 # AGENDA_SYSTEM — Agenda independiente de MuzicMania
 
 **Versión:** 1.0
-**Actualización:** 2026-12-31
-**Identificador:** AGENDA_SYSTEM_V1.0_2026_12_31
+**Actualización:** 2027-01-02
+**Identificador:** AGENDA_SYSTEM_V1.0_2027_01_02
 **Definición:** sistema de calendario independiente para los subsistemas de
 MuzicMania (temporada, pase, evento y decoración). Cada subsistema tiene su
 propia identidad, ventana de tiempo (de segundos a años), recompensas,
@@ -269,4 +269,4 @@ sola cuenta y `--dry-run` para previsualizar.
 - Los cambios de recompensa retroactivos son explícitos (`pass-retro`) y
   admiten `--dry-run`; las conversiones masivas también.
 
-_Última revisión: 31 dic 2026._ Relacionado: `SEASON_SYSTEM.md`, `DEV_CONSOLE_SYSTEM.md`, `STORE_ECONOMY_PLAN.md`, `PROJECTS_SYSTEM.md`.
+_Última revisión: 2027-01-02._ Relacionado: `SEASON_SYSTEM.md`, `DEV_CONSOLE_SYSTEM.md`, `STORE_ECONOMY_PLAN.md`, `PROJECTS_SYSTEM.md`.

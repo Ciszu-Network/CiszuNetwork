@@ -1,8 +1,8 @@
 ﻿# DOCKER_SYSTEM — Docker para Ciszu Network — Beneficios, Plan e Implementación
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: DOCKER_SYSTEM_V2.0.0_2026_08_13_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: DOCKER_SYSTEM_V2.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: sistema Docker del ecosistema: beneficios, plan, implementación y uso de
 > contenedores (bot, Supabase local) en desarrollo y CI.
@@ -222,5 +222,5 @@ build falla con "checksum", `docker build --no-cache` o limpiar volúmenes de ca
 - [ ] `restart: unless-stopped` si es un servicio 24/7.
 - [ ] Actualizar este documento y el mapa de contenedores.
 
-_Última revisión: 10 nov 2026._ Relacionado: `TOOLS_SYSTEM.md`, `DEVSECOPS_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `TOOLS_SYSTEM.md`, `DEVSECOPS_SYSTEM.md`,
 `GLOBAL_SYSTEM.md`, `PROJECTS_SYSTEM.md`.

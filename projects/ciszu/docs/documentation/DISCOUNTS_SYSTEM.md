@@ -2,8 +2,8 @@
 
 | Campo | Valor |
 | --- | --- |
-| **Versión** | 1.0 |
-| **Actualización** | 17 dic 2026 |
+| **Versión** | 1.1.0 |
+| **Actualización** | 2027-01-02 |
 | **Identificador** | `DISCOUNTS_SYSTEM` |
 | **Definición** | Sistema único de descuentos configurables para cualquier artículo o servicio de compra del ecosistema (planes Premium, paquetes de Beatz, artículos, donaciones, productos y servicios), con estado global/particular, motivo aclaratorio, alcance, objetivos, condiciones, límites, filtros, auditoría, vínculo con códigos de canjeo y gestión desde devcon/panel staff. |
 
@@ -306,6 +306,6 @@ Aclaraciones clave:
 
 ---
 
-_Última revisión: 17 dic 2026._ Relacionados: `PROMO_CODES_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionados: `PROMO_CODES_SYSTEM.md`,
 `PREMIUM_SUBSCRIPTION_SYSTEM.md`, `DB_SYSTEM.md`, `PAYMENTS_SYSTEM.md`, `SECURITY_PROTOCOLS.md`,
 `FRONTEND_SYSTEM.md`, `DEV_CONSOLE_SYSTEM.md`, `PROJECTS_SYSTEM.md`, `STATUS_SYSTEM.md`.

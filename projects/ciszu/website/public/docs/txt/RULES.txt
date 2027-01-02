@@ -1,10 +1,9 @@
 CISZU NETWORK - DOCUMENTACIÓN OFICIAL
 Nombre: RULES
-Versión: 1.0.0
-Actualización: 2026-07-28
-Identificador: RULES_V1.0.0_2026_07_28_ciszunetwork
--------------------------------------------------------------------------------
-
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: RULES_V1.0.1_2027_01_02_ciszunetwork
+--------------------------------------------------------------------------------
 REGLAS / RULES
 
 [ESPAÑOL]
@@ -33,8 +32,7 @@ REGLAS GENERALES DE CISZU NETWORK
 8. CONTENIDO: No compartir contenido inapropiado, ilegal o que viole los
    términos de servicio de plataformas externas.
 
--------------------------------------------------------------------------------
-
+--------------------------------------------------------------------------------
 [ENGLISH]
 
 GENERAL RULES OF CISZU NETWORK

@@ -1,11 +1,10 @@
 CISZU NETWORK - DOCUMENTACIÓN OFICIAL
 Nombre: CONTACT
-Versión: 2.0.0
-Actualización: 2026-07-28
-Identificador: CONTACT_V2.0.0_2026_07_28_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: CONTACT_V2.0.1_2027_01_02_ciszunetwork
 
 ---
-
 
 CONTACTO / CONTACT
 
@@ -14,7 +13,7 @@ CONTACTO / CONTACT
 CANALES PRINCIPALES
 - Correo Electrónico: ciszunetwork@outlook.com
 - Discord: Servidor oficial de Ciszu Network (canal #contacto)
-- GitHub: github.com/CiszukoAntony
+- GitHub: github.com/Ciszu-Network
 
 REDES SOCIALES
 - Instagram: @itz.ciszukoant0nyz
@@ -26,7 +25,7 @@ El equipo de Ciszu Network está disponible generalmente en horario vespertino y
 (UTC -4 / Caracas). Los tiempos de respuesta pueden variar según la disponibilidad.
 
 ASUNTOS ESPECÍFICOS
-- Soporte Técnico: Ticket en Discord o email con asunto "Soporte"
+- Soporte Técnico: Tickets en la web (/support), Discord o email con asunto "Soporte"
 - Reportes de Seguridad: Email con asunto "Seguridad"
 - Colaboraciones: Email con asunto "Colaboración"
 - Prensa: Email con asunto "Prensa"
@@ -38,13 +37,12 @@ Caracas, Venezuela (UTC -4)
 
 ---
 
-
 [ENGLISH]
 
 MAIN CHANNELS
 - Email: ciszunetwork@outlook.com
 - Discord: Official Ciszu Network server (#contact channel)
-- GitHub: github.com/CiszukoAntony
+- GitHub: github.com/Ciszu-Network
 
 SOCIAL MEDIA
 - Instagram: @itz.ciszukoant0nyz
@@ -56,7 +54,7 @@ The Ciszu Network team is generally available during evening and night hours
 (UTC -4 / Caracas). Response times may vary.
 
 SPECIFIC SUBJECTS
-- Technical Support: Discord ticket or email with subject "Support"
+- Technical Support: Website tickets (/support), Discord, or email with subject "Support"
 - Security Reports: Email with subject "Security"
 - Collaborations: Email with subject "Collaboration"
 - Press: Email with subject "Press"

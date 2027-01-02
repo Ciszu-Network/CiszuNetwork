@@ -1,8 +1,8 @@
 ﻿# ICON_SYSTEM — Sistema de Iconos SVG del Juego (MuzicMania)
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: ICON_SYSTEM_V1.0.0_2026_08_13_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: ICON_SYSTEM_V1.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: sistema de gestión de iconos SVG del juego MuzicMania: sprites generados
 > desde `content/icons/svg-src` con `svg-sprite`, consumo vía `<use>` con IDs
@@ -216,3 +216,5 @@ En el workspace `muzicmania-website` (scripts de la consola de desarrollo y depe
 - `` `SVG_CENTERING_PLAN.md` `` — patrón de centrado de `<use>` en contenedores.
 - `` `ICON_SYSTEM.md` `` (ver ciszu) — sistema central de iconos del ecosistema.
 - `` `STYLES_SYSTEM.md` `` (ver ciszu) — estándares de estilos del ecosistema.
+
+_Última revisión: 2027-01-02._

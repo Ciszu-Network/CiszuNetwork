@@ -1,8 +1,8 @@
 # CiszuBot — Workflow de la app
 
 Version: 1.0.0
-Actualizacion: 2026-08-26
-Identificador: WORKFLOW_APP_ciszubot_PROTOCOLS_V1.0.0_2026_08_26_ciszunetwork
+Actualizacion: 2027-01-02
+Identificador: WORKFLOW_APP_ciszubot_PROTOCOLS_V1.0.0_2027_01_02_ciszunetwork
 
 > **Definicion**: Como actua CiszuBot pagina a pagina y su ciclo de vida.
 
@@ -55,4 +55,4 @@ Identificador: WORKFLOW_APP_ciszubot_PROTOCOLS_V1.0.0_2026_08_26_ciszunetwork
 - Auth (login/registro/logout), partidas (MuzicMania), dashboard (CiszuBot).
 
 ---
-_Ultima revision: 2026-08-26_. Relacionado: GLOBAL_SYSTEM, IMPLEMENTATION_PLAN.
+_Última revisión: 2027-01-02._ Relacionado: GLOBAL_SYSTEM, IMPLEMENTATION_PLAN.

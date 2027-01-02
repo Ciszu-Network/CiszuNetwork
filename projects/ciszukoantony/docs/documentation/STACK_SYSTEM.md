@@ -1,8 +1,8 @@
 # STACK_SYSTEM — Stack Tecnológico del Portfolio (Ciszuko Antony)
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: STACK_SYSTEM_V1.0.0_2026_08_13_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: STACK_SYSTEM_V1.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: sistema que documenta el stack tecnológico del portfolio de Ciszuko Antony
 > (`ciszukoantony.vercel.app`): capas de web, estilos, tooling y deploy, fuentes, redes y
@@ -215,5 +215,5 @@ conecta directamente a la base de datos.
 - Redes y medios centralizados en `navigation.tsx`; guía de uso en `BRAND_PLAN.md`.
 - Seguridad del stack: middlewares, CSP, Turnstile y rate limiting (reglas en ciszu).
 
-_Última revisión: 10 nov 2026._ Relacionado: `ARCHITECTURE.md`, `WORKFLOW_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `ARCHITECTURE.md`, `WORKFLOW_SYSTEM.md`,
 `BRAND_PLAN.md`, `README.md`.

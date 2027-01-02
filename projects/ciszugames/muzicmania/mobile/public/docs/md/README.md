@@ -1,4 +1,4 @@
-﻿# MuzicMania - The Ultimate Web Rhythm Portal
+# MuzicMania - The Ultimate Web Rhythm Portal
 
 > **Master the beat in a futuristic online dimension.**
 > **Unleashing visual excellence and rhythmic precision since 2024.**
@@ -16,16 +16,16 @@ Welcome to **MuzicMania**, a high-performance, web-based rhythm game designed wi
 - **Community Focused**: Open documentation, technical guides, and competitive leaderboards.
 
 ## ðŸŽ® Quick Start
-1. Visit [MuzicMania Web](index.html).
+1. Visit [MuzicMania Web](/).
 2. Click **PLAY NOW**.
 3. Use **Arrow Keys** or **WASD** to hit the notes.
 4. Scale your combo and climb the leaderboard!
 
 ## ðŸ“‚ Documentation Hub
-For detailed technical info, rules, and legal terms, check our **[Documentation Hub](content/documents/DOCUMENTATION.md)**.
-- [About the Project](content/documents/ABOUT.md)
-- [Changelog](content/documents/CHANGELOG.md)
-- [Rules & Guidelines](content/documents/RULES.md)
+For detailed technical info, rules, and legal terms, check our **[Documentation Hub](DOCUMENTATION.md)**.
+- [About the Project](ABOUT.md)
+- [Changelog](CHANGELOG.md)
+- [Rules & Guidelines](RULES.md)
 
 ---
 
@@ -46,10 +46,10 @@ Bienvenido a **MuzicMania**, un juego de ritmo basado en web de alto rendimiento
 4. ¡Aumenta tu combo y sube en la clasificación!
 
 ## ðŸ“‚ Centro de Documentación
-Para información técnica detallada, reglas y términos legales, consulta nuestro **[Centro de Documentación](content/documents/DOCUMENTATION.md)**.
-- [Sobre el Proyecto](content/documents/ABOUT.md)
-- [Historial de Cambios](content/documents/CHANGELOG.md)
-- [Reglas y Directrices](content/documents/RULES.md)
+Para información técnica detallada, reglas y términos legales, consulta nuestro **[Centro de Documentación](DOCUMENTATION.md)**.
+- [Sobre el Proyecto](ABOUT.md)
+- [Historial de Cambios](CHANGELOG.md)
+- [Reglas y Directrices](RULES.md)
 
 ---
-© 2024-2026 Ciszuko Antony. All rights reserved.
+© 2024-2026 Ciszu Network — Ciszuko Antony. MIT License.

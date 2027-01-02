@@ -1,8 +1,8 @@
 # CiszuBot — Product Requirement Document (PRD)
 
 Version: 1.0.0
-Actualizacion: 2026-08-26
-Identificador: PRD_ciszubot_PROTOCOLS_V1.0.0_2026_08_26_ciszunetwork
+Actualizacion: 2027-01-02
+Identificador: PRD_ciszubot_PROTOCOLS_V1.0.0_2027_01_02_ciszunetwork
 
 > **Definicion**: Requisitos de producto de CiszuBot.
 
@@ -73,4 +73,4 @@ Identificador: PRD_ciszubot_PROTOCOLS_V1.0.0_2026_08_26_ciszunetwork
 - Trafico (Cloudflare/GA4), engagement (PostHog), ingresos (anuncios/donaciones), NPS/soporte.
 
 ---
-_Ultima revision: 10 nov 2026_. Relacionado: TRD, WORKFLOW, IMPLEMENTATION_PLAN.
+_Última revisión: 2027-01-02._ Relacionado: TRD, WORKFLOW, IMPLEMENTATION_PLAN.

@@ -1,8 +1,8 @@
 # TESTING_SYSTEM — Framework de tests en Ciszu Network (2026)
 
-Versión: 2.1.0
-Actualización: 2026-11-10
-Identificador: TESTING_SYSTEM_V2.1.0_2026_08_16_ciszunetwork
+Versión: 2.1.1
+Actualización: 2027-01-02
+Identificador: TESTING_SYSTEM_V2.1.1_2027_01_02_ciszunetwork
 
 > Documento de decisión: qué framework usar, por qué, dónde aplicarlo y si es **sobreingeniería** para este monorepo.
 > Estado: **IMPLEMENTADO (8 ago 2026)** — Fases 0-3 completadas (Vitest 81 tests + Playwright E2E smoke). Ver §8 "Estado de implementación".
@@ -435,4 +435,4 @@ jobs:
 
 ---
 
-_Última revisión: 10 nov 2026._
+_Última revisión: 2027-01-02._

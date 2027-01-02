@@ -1,18 +1,17 @@
-# Historial del Proyecto CiszuBot
+# Historial del Proyecto CiszuPy
 
-## 29 de Julio, 2026
-- CDN integrado: `@ciszunetwork/cdn` con `resolveIcon()` en icons.ts y useIcon.tsx.
-- vercel.json actualizado con `NEXT_PUBLIC_CDN_URL`.
-- Build lint verificado.
+## 2 de Enero, 2027
+
+- Actualización documental 2027: documentation y documentos públicos (txt, md, docx, pdf) refrescados y sincronizados.
+- Estado confirmado: paquete `ciszupy` 0.1.1 publicado en PyPI, CLI con Typer/Rich/Keyboard y documentación en 4 formatos.
+
+## 17 de Septiembre, 2026
+
+- Creación del paquete `ciszupy` 0.1.0: CLI interactiva con Typer, salida Rich, hotkeys globales con Keyboard y comandos `help`, `helloworldmemetest`, `profesor`, `papa` y `mama`.
+- Estructura de documentación completa en `docs/` con formatos txt, md, docx y pdf.
 
 ## 28 de Julio, 2026
 
-### Documentación Completa
-- **Documentación reescrita**: Todos los formatos (txt, md, docx, pdf) con contenido real del bot.
-- **documentation reestructurados**: Siguiendo el modelo de MuzicMania.
-- **public/docs/ creado**: En `website/public/docs/` para distribución.
-- **DOCX regenerados**: Re-extraídos de MD actualizados (ya no placeholders de MuzicMania).
-- **Shigamens Server**: Documentación especial del servidor de Discord añadida.
+- Estructura inicial del proyecto y documentación base dentro del monorepo Ciszu Network.
 
-### Pendiente
-- Implementación del bot en `discord/` (pendiente de crear).
+_Última revisión: 2027-01-02._ Relacionado: `PROJECT_STATE.md`, `ARCHITECTURE.md`.

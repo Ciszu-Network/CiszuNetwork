@@ -52,3 +52,5 @@ La documentación sigue el estándar de Ciszu Network descrito en `DOCUMENTATION
 - No borrar secciones sin antes actualizar quién las referencia.
 - No borrar ni modificar los docs de estado/TODO salvo en el flujo de trabajo establecido.
 - Los docs nuevos deben cumplir el estándar de `DOCUMENTATION_SYSTEM.md` y superar las ~200 líneas para sistemas/plan/protocolo.
+
+_Última revisión: 2027-01-02._

@@ -1,8 +1,8 @@
 # BRAND_PLAN — Plan de Marca Visual de MuzicMania
 
-Versión: 1.0.4
-Actualización: 2026-12-27
-Identificador: BRAND_PLAN_V1.0.4_2026_12_27_muzicmania
+Versión: 1.0.5
+Actualización: 2027-01-02
+Identificador: BRAND_PLAN_V1.0.5_2027_01_02_muzicmania
 
 > **Definición**: plan de marca **visual** del juego de ritmo **MuzicMania**: diseño y
 > variantes de logos, paleta neon del juego, tipografía, arrowskins, particleskins, portadas
@@ -220,5 +220,5 @@ y holds) con estados de presión/fallo; cada skin tiene su `skin.json`.
 - Multimedia: arrowskins y particleskins configurables, portadas de álbumes musicales.
 - Contenido servido vía `@ciszunetwork/cdn`.
 
-_Última revisión: 26 dic 2026._ Relacionado: `TAURI_SYSTEM.md`, `ICON_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `TAURI_SYSTEM.md`, `ICON_SYSTEM.md`,
 `DOC_EXPORT_PROTOCOLS.md`, `README.md`.

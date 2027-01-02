@@ -1,8 +1,8 @@
 ﻿# ARCHITECTURE — Arquitectura del Portfolio (Ciszuko Antony)
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: ARCHITECTURE_V1.0.0_2026_08_13_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: ARCHITECTURE_V1.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: sistema que documenta la estructura del portfolio de Ciszuko Antony
 > (`ciszukoantony.vercel.app`): carpetas del proyecto, layout del website (Next.js 15),
@@ -239,6 +239,5 @@ con RLS. Los paquetes compartidos y las políticas se documentan en ciszu.
   se sirven desde Supabase Storage vía `assetResolver`.
 - La configuración de navegación, redes y títulos está centralizada en `navigation.tsx`.
 
-_Última revisión: 10 nov 2026._ Relacionado: `STACK_SYSTEM.md`, `WORKFLOW_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `STACK_SYSTEM.md`, `WORKFLOW_SYSTEM.md`,
 `BRAND_PLAN.md`, `PROMPTS_PLAN.md`, `README.md`.
-

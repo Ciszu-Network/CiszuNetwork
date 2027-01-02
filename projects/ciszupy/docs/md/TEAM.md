@@ -1,11 +1,10 @@
 CISZUPY - DOCUMENTACIÓN OFICIAL
 Nombre: TEAM
-Versión: 0.1.0
-Actualización: 2026-09-17
-Identificador: TEAM_V0.1.0_2026_09_17_ciszupy
+Versión: 0.1.1
+Actualización: 2027-01-02
+Identificador: TEAM_V0.1.1_2027_01_02_ciszupy
 
 ---
-
 
 EQUIPO / TEAM
 
@@ -28,7 +27,6 @@ PERTENECE A:
 
 
 ---
-
 
 [ENGLISH]
 

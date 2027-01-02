@@ -1,8 +1,8 @@
 # GLOBAL_ADVISOR_SYSTEM — Sistema de Mensajes Globales (Ciszu Network)
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: GLOBAL_ADVISOR_SYSTEM_V2.0.0_2026_08_25_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: GLOBAL_ADVISOR_SYSTEM_V2.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: sistema que permite al staff (admin) enviar **mensajes globales** a una o varias
 > webs del ecosistema desde la **dev console**, mostrados como toasts en cada página. Incluye
@@ -271,5 +271,5 @@ devcon. Detalle en `DEV_CONSOLE_SYSTEM.md` §4.6b y en `Disclaimer.tsx` del paqu
 
 ---
 
-_Última revisión: 10 nov 2026. Mantener este documento vivo._
+_Última revisión: 2027-01-02._
 _Relacionados: DEV_CONSOLE_SYSTEM · GLOBAL_COMPONENTS_SYSTEM · DB_SYSTEM · VAULT_SYSTEM · TODO.md_

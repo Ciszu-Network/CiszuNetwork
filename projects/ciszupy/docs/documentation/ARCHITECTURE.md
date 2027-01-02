@@ -1,8 +1,8 @@
 ﻿# ARCHITECTURE — Arquitectura del Sistema (CiszuBot)
 
-Versión: 1.0.0
-Actualización: 2026-10-23
-Identificador: ARCHITECTURE_V1.0.0_2026_08_13_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: ARCHITECTURE_V1.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: Documenta la arquitectura real y actual del proyecto CiszuBot: estructura del monorepo, componentes (website Next.js + bot Discord.js en TypeScript + base de datos Supabase), flujos de datos, despliegue y decisiones de diseño.
 
@@ -328,4 +328,4 @@ Pendiente de definir. Recomendación: **Oracle Cloud Free Tier** (VPS siempre en
 - [ ] Referencias cruzadas a `STACK_SYSTEM.md`, `WORKFLOW_SYSTEM.md`, `DISCORD_SECURITY_PROTOCOLS.md`, `SECURITY_PROTOCOLS.md` (ciszu) y `VPS_PLAN.md` (ciszu).
 - [ ] Sin datos falsos ni estado "pendiente de crear" que contradiga `PROJECT_STATE.md`.
 
-
+_Última revisión: 2027-01-02._

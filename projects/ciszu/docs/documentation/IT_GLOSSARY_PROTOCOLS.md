@@ -1,8 +1,8 @@
 ﻿# IT_GLOSSARY_PROTOCOLS — Glosario de Términos de Informática (Ciszu Network)
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: IT_GLOSSARY_PROTOCOLS_V1.0.0_2026_08_13_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: IT_GLOSSARY_PROTOCOLS_V1.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: glosario de referencia de términos informáticos usados en el monorepo.
 > A diferencia de `FULL_STACK_SYSTEM.md` (qué tecnologías usamos), aquí se explican **conceptos y
@@ -236,5 +236,5 @@ Identificador: IT_GLOSSARY_PROTOCOLS_V1.0.0_2026_08_13_ciszunetwork
 - Mantener orden alfabético dentro de cada sección.
 - Los docs del sistema enlazan el glosario en su pie de "Relacionado".
 
-_Última revisión: 10 nov 2026._ Relacionado: `FULL_STACK_SYSTEM.md`, `FRAMEWORKS_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `FULL_STACK_SYSTEM.md`, `FRAMEWORKS_SYSTEM.md`,
 `BACKEND_SYSTEM.md`, `IT_GLOSSARY` es el índice conceptual del stack.

@@ -1,25 +1,24 @@
 CISZUBOT - DOCUMENTACIÓN OFICIAL
 Nombre: CREDITS
-Versión: 2.5.5
-Actualización: 2026-07-28
-Identificador: CREDITS_V2.5.5_2026_07_28_ciszubot
+Versión: 2.5.6
+Actualización: 2027-01-02
+Identificador: CREDITS_V2.5.6_2027_01_02_ciszubot
 
 ---
-
 
 CRÉDITOS / CREDITS
 
 [ESPAÑOL]
-
 DESARROLLADOR:
-- Ciszuko Antony (Francisco Garcia) — Creador y desarrollador
+- Ciszuko Antony (Francisco García) — Creador y desarrollador
 
 TECNOLOGÍAS:
-- Discord.js v14 — Librería principal
-- Node.js — Entorno de ejecución
-- Express — Panel de administración
-- Next.js 15 — Landing page
-- Tailwind CSS v4 — Estilos
+- Discord.js v14 + NestJS/Fastify — Bot y servicio HTTP
+- Node.js 24 — Entorno de ejecución
+- Supabase — Base de datos, RLS y heartbeat
+- Next.js 15 + React 19 + Tailwind CSS v4 — Landing y dashboard
+- Cloudflare Workers — Hosting web
+- Bot-Hosting — Hosting 24/7 del bot
 
 PERTENECE A:
 - Ciszu Network
@@ -27,18 +26,17 @@ PERTENECE A:
 
 ---
 
-
 [ENGLISH]
-
 DEVELOPER:
-- Ciszuko Antony (Francisco Garcia) — Creator and developer
+- Ciszuko Antony (Francisco García) — Creator and developer
 
 TECHNOLOGIES:
-- Discord.js v14 — Main library
-- Node.js — Runtime environment
-- Express — Admin panel
-- Next.js 15 — Landing page
-- Tailwind CSS v4 — Styles
+- Discord.js v14 + NestJS/Fastify — Bot and HTTP service
+- Node.js 24 — Runtime environment
+- Supabase — Database, RLS, and heartbeat
+- Next.js 15 + React 19 + Tailwind CSS v4 — Landing and dashboard
+- Cloudflare Workers — Web hosting
+- Bot-Hosting — 24/7 bot hosting
 
 BELONGS TO:
 - Ciszu Network

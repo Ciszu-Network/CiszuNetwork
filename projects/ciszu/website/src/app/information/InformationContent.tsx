@@ -17,6 +17,7 @@ import {
   type InfoStepGroup,
   SeasonLogo,
   SeasonInfoSection,
+  InfoEcosystem2027,
 } from '@ciszu/ui';
 import QuickDocks from '@/components/molecules/QuickDocks';
 import PageAmbience from '@/components/layout/PageAmbience';
@@ -103,8 +104,8 @@ const brandColorsOf = (t: Dict): ColorSwatch[] => [
 /** Métricas reales del ecosistema (AGENTS.md / documentación). */
 const heroStatsOf = (t: Dict) => [
   { value: '4', label: t.informationPage.stats[0].label, sub: t.informationPage.stats[0].sub },
-  { value: '7', label: t.informationPage.stats[1].label, sub: t.informationPage.stats[1].sub },
-  { value: '62', label: t.informationPage.stats[2].label, sub: t.informationPage.stats[2].sub },
+  { value: '6', label: t.informationPage.stats[1].label, sub: t.informationPage.stats[1].sub },
+  { value: '125', label: t.informationPage.stats[2].label, sub: t.informationPage.stats[2].sub },
   { value: '100%', label: t.informationPage.stats[3].label, sub: t.informationPage.stats[3].sub },
 ];
 
@@ -408,6 +409,7 @@ const stepsOf = (t: Dict): InfoStepGroup[] => [
 
 const sectionsOf = (t: Dict) => [
   { id: 'hero', label: t.informationPage.navSections[0] },
+  { id: 'actualidad', label: 'Actualidad 2027' },
   { id: 'identidad', label: t.informationPage.navSections[1] },
   { id: 'temporada', label: 'Deco Tempo' },
   { id: 'color', label: t.informationPage.navSections[2] },
@@ -489,6 +491,9 @@ export default function InformationContent() {
             ))}
           </div>
         </section>
+
+        {/* ── Actualidad 2027 ──────────────────────────────────────────── */}
+        <InfoEcosystem2027 site="ciszunetwork" lang={language} />
 
         {/* ── Identidad visual ─────────────────────────────────────────── */}
         <section id="identidad" className="scroll-mt-28">

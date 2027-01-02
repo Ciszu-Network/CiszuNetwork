@@ -1,8 +1,8 @@
 # DOMAINS_SYSTEM — Sistema de Dominios de Ciszu Network
 
-Versión: 2.3.5
-Actualización: 2026-12-23
-Identificador: DOMAINS_SYSTEM_V2.3.5_2026_12_23_ciszunetwork
+Versión: 2.3.6
+Actualización: 2027-01-02
+Identificador: DOMAINS_SYSTEM_V2.3.6_2027_01_02_ciszunetwork
 
 > **Definición**: plan maestro de dominios del ecosistema: estado actual (vercel.app gratis),
 > conceptos (registrar/DNS/hosting), comparativa de registradores, precios, recomendación y
@@ -265,5 +265,5 @@ Comprar dominio (registrar) → Configurar DNS (Vercel/CF) → Añadir a proyect
 - **Sin tarjeta (PayPal)** → Porkbun ($11.08/.com estable, WHOIS + email forwarding gratis).
 - **Evitar**: Namecheap (renovación +64% → $18.48), GoDaddy/IONOS (upsells), Vercel Domains (sin email).
 
-_Última revisión: 22 dic 2026._ Relacionado: `CLOUDFLARE_SYSTEM.md`, `EMAILS_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `CLOUDFLARE_SYSTEM.md`, `EMAILS_SYSTEM.md`,
 `ONLINE_SERVICES_SYSTEM.md`, `ARCHITECTURE.md`, `SITE_ROUTING_SYSTEM.md`.

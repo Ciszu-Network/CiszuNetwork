@@ -1,8 +1,8 @@
 # ART_PROTOCOLS — Protocolos Oficiales de Arte (Biblia Artística CISZU NETWORK)
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: ART_PROTOCOLS_V2.0.0_2026_08_13_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: ART_PROTOCOLS_V2.0.1_2027_01_02_ciszunetwork
 
 > **Estatus**: protocolo oficial vinculante del pipeline artístico de Ciszu Network. Norma
 > técnica obligatoria para todo activo visual (MuzicMania, logos, banners, portadas) producido
@@ -388,3 +388,5 @@ Añade al final del prompt (después de la pose) una de estas para diferenciar p
 - `with a loyal protective stance, ready to defend`
 - `with a proud regal elegance, head held high`
 ```
+
+_Última revisión: 2027-01-02._

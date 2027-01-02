@@ -1,8 +1,8 @@
 # WORKFLOW_SYSTEM — Flujo de Trabajo del Portfolio (Ciszuko Antony)
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: WORKFLOW_SYSTEM_V1.0.0_2026_08_13_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: WORKFLOW_SYSTEM_V1.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: sistema que documenta el flujo de trabajo diario del portfolio de Ciszuko
 > Antony: comandos de desarrollo, pipeline de documentación (`txt2md`, `md2office`,
@@ -200,6 +200,6 @@ commit listo para que el usuario haga push manual.
 - Git: commits en español de una línea; sin push automático (falla DNS local).
 - Inicio/cierre de sesión con lectura y actualización de los docs de estado.
 
-_Última revisión: 10 nov 2026._ Relacionado: `ARCHITECTURE.md`, `STACK_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `ARCHITECTURE.md`, `STACK_SYSTEM.md`,
 `BRAND_PLAN.md`, `PROJECT_STATE.md`, `PROJECT_STATE.md`, `PROJECT_HISTORY.md`, `TODO.md`,
 `README.md`.

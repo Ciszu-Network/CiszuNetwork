@@ -1,8 +1,18 @@
-# Estado del Proyecto MuzicMania 2.1.1 (Next.js Edition)
+# Estado del Proyecto MuzicMania 2.2.0 (Next.js Edition)
 
-**Última actualización:** 2026-12-31
+**Última actualización:** 2027-01-02
 **Autor y Propietario:** Ciszuko Antony (Francisco Garcia)
 **Stack:** Next.js 15 + TypeScript + Tailwind CSS v4 + Supabase + Tauri
+
+
+## Actualización 2027: álbum/gauntlet, ranked, privacidad y menciones (2 Ene 2027)
+
+- **Modo álbum/gauntlet:** `albumMode.ts` + migración `20270103000001` aplicada; selector de álbumes en modal con filtros/orden/tags/likes, detalle con top 5 discos, métricas/récords por track; configuración de paciencia (orden/aleatorio, track único x1.4, repetición x2.0, descarte), complejidad global/por track y sanidad que desactiva XP/logros/récords; pausa y resultados por tanda; multi-álbum en salas.
+- **Desbloqueos/editor:** requisitos por orden, Premium/XP/nivel/tags, multiselección, bloqueo de ciclos, candados agrupados y APIs `/api/albums/complete|unlocks|like`; 100 niveles CC BY 4.0 en 55 álbumes reales con portadas, discos y fondos; 5 dificultades oficiales vs 3 slots de complejidad.
+- **Ranked multijugador:** divisiones tierra→muzicmaniatico con 3 tiers, copas con piso, recompensas XP/Beatz, unranked inicial, empates 0, desconexión 10/20 s, team split, modos PVP/TEAM/FFA, salas casual/ranked, auto-match, roadmap/recompensa, anti-cheat con sanciones y compensación ELO; leaderboard Ranked/Casual con filtros.
+- **Perfil/privacidad/social:** perfil ranked con emblema configurable y privacidad granular; categorías niveles publicados/artista (solo menciones aceptadas de publicadores verificados); menciones de artista (aceptar/rechazar/ignorar 7 d y reenvío/revocación de certificado); privacidad/seguridad sin autoguardado; 3 puntos en tracks/álbumes/detalle/pausa con seguir, bloquear, editar, certificado y denuncias ampliadas (copyright, contenido robado, trampas).
+- **Compartir y soporte:** ShareModal + `/api/share/qr` y `shareQr.ts` (hoja del sistema, copiar enlace, QR), acciones en track/álbum/item/perfiles; soporte con tickets reales, email/referencia e inbox con IconSelect; contacto/feedback con país/dispositivo; Automod solo auditoría; ayuda/FAQ/Information actualizadas a 2027; documentación en 4 formatos sincronizada.
+- **Logros y validación:** logros ranked y `badge_definitions`/`refresh_user_badges` actualizados; migraciones `20270103000002..00005` aplicadas; `pnpm typecheck`, ESLint focalizado, `pnpm test` (476/476), build del bot y prueba E2E de testing accounts verdes.
 
 ## Agenda independiente de sistemas, IDs universales y conversiones (31 Dic 2026)
 
@@ -346,3 +356,4 @@
 - `Unclassified` como dificultad sin estrellas; validación de complejidades crecientes al publicar (cliente+servidor); aviso de sanción y detección automática de dificultad; herramienta devcon `audit-levels` (CLI + menú MuzicMania Studio).
 - Pase: sin XP de temporada por subir niveles; progreso del usuario reiniciado a valores legítimos.
 
+_Última revisión: 2027-01-02._

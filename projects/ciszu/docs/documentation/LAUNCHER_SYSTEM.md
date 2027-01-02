@@ -1,8 +1,8 @@
 ﻿# LAUNCHER_SYSTEM — Launcher reutilizable de escritorio (Ciszu Network)
 
-Versión: 1.2.2
-Actualización: 2026-12-30
-Identificador: LAUNCHER_SYSTEM_V1.2.2_2026_12_30_ciszunetwork
+Versión: 1.2.3
+Actualización: 2027-01-02
+Identificador: LAUNCHER_SYSTEM_V1.2.3_2027_01_02_ciszunetwork
 
 > **Definición**: sistema oficial del launcher de escritorio de Ciszu Network: splash,
 > actualización, tutorial, login, hub, offline, configuración, bandeja y cierre, reutilizable
@@ -563,4 +563,4 @@ _Última revisión: 31 dic 2026._ Relacionado: `RELEASE_POLICY_SYSTEM.md`, `INST
 - **Límites:** DMG macOS sin firmar/notarizar e iOS debug sin firma; firma/notarización, IPA instalable y App Store requieren Apple Developer Program. Flatpak/Snap/AUR se distribuyen como paquetes directos; Flathub/Snap Store/AUR requieren cuenta y revisión.
 - **Validación:** `build-launcher` main 12/12 y tag 13/13 verdes; `build-mobile` 5/5 verde (iOS debug sin firma); `tsc`, ESLint, `build:vinext`, pruebas Rust/Playwright y deploy Cloudflare verificados; `TODO.md` ajenos e `image/` intactos.
 
-_Última revisión: 31 dic 2026._ Relacionado: `RELEASE_POLICY_SYSTEM.md`, `INSTALLERS_SYSTEM.md`, `PROJECTS_SYSTEM.md`.
+_Última revisión: 2027-01-02._ Relacionado: `RELEASE_POLICY_SYSTEM.md`, `INSTALLERS_SYSTEM.md`, `PROJECTS_SYSTEM.md`.

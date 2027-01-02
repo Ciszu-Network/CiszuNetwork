@@ -1,190 +1,140 @@
 CISZU NETWORK - DOCUMENTACIÓN OFICIAL
 Nombre: ABOUT
-Versión: 2.0.0
-Actualización: 2026-07-28
-Identificador: ABOUT_V2.0.0_2026_07_28_ciszunetwork
-----------------------------------------------------------------------------------------------------
-
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: ABOUT_V2.0.1_2027_01_02_ciszunetwork
+--------------------------------------------------------------------------------
 SOBRE CISZU NETWORK / ABOUT CISZU NETWORK
 
 [ESPAÑOL]
 
-Ciszu Network es una iniciativa independiente y multipropósito que reúne proyectos de software, entretenimiento y comunidad. Fundada y operada por Ciszuko Antony (Francisco Garcia) desde Caracas, Venezuela, la red abarca desde aplicaciones web modernas hasta bots de Discord, pasando por videojuegos rítmicos, herramientas de automatización, sistemas de gestión de assets y comunidades gaming.
+Ciszu Network es un ecosistema digital independiente y multipropósito fundado y operado por Ciszuko Antony (Francisco García) desde Caracas, Venezuela. Reúne sitios web, un bot de Discord, un juego de ritmo multiplataforma, herramientas de escritorio, paquetes compartidos, una librería Python y una comunidad gaming bajo estándares comunes de diseño, ingeniería, seguridad y documentación.
 
 VISIÓN Y FILOSOFÍA
-Nuestra visión es crear un ecosistema digital cohesionado donde cada proyecto comparta estándares de calidad, diseño y documentación. No aspiramos a ser una empresa corporativa, sino un espacio de creación libre donde el código, el arte y la comunidad convergen bajo estándares profesionales.
+Crear un ecosistema cohesionado donde cada proyecto comparta calidad técnica, identidad visual neón y documentación verificable. Ciszu Network no es una empresa corporativa: es un espacio de creación libre donde el código, el arte y la comunidad convergen con estándares profesionales.
 
-Principios fundamentales:
-- Código abierto y transparente
-- Documentación completa en múltiples formatos
-- Estética neón y cyberpunk como identidad visual
-- Experiencia de usuario pulida y profesional
-- Automatización de procesos de build y despliegue
-- Estándares de seguridad en todo el código
+Principios:
+- Código abierto y transparente (repositorio público en GitHub)
+- Documentación completa en cuatro formatos (TXT, MD, DOCX y PDF) más documentación técnica interna
+- Identidad visual neón cian/rosa sobre negro
+- Seguridad por diseño: RLS, rate limits, CSP/IAST, MFA y gestión de secretos aislada
+- Automatización de build, documentación y despliegue
+- Bilingüe español/inglés en las interfaces y documentos públicos
 
-PROYECTOS ACTIVOS
-
+PROYECTOS ACTIVOS (ENERO 2027)
 1. CiszuNetwork Page (projects/ciszu/website)
-   Portal principal de la red. Next.js 15 con App Router, TypeScript estricto y Tailwind CSS v4.
-   Sirve como centro de información sobre todos los proyectos de la red.
-   Estado: ✅ Activo
+   Portal principal del ecosistema en Cloudflare Workers con fachada FreeDomain. Next.js 15, TypeScript 6, Tailwind CSS v4 y Puck para edición visual. Incluye información 2027, ayuda, FAQ, apoyo, soporte con tickets y CISZU ID. Estado: activo.
 
 2. Ciszuko Antony Portfolio (projects/ciszukoantony/website)
-   Portfolio personal de Francisco Garcia. Muestra proyectos, habilidades y experiencia.
-   Next.js 15 con diseño responsivo y paleta neon.
-   Estado: ✅ Activo
+   Portfolio personal y marca digital. Next.js 15, PWA instalable, certificados, música, proyectos y enlaces oficiales. Cloudflare Workers + fachada FreeDomain. Estado: activo.
 
-3. MuzicMania (projects/muzicmania)
-   Juego musical con estética neón y cyberpunk. Plataforma de ritmo con modos web y escritorio.
-   - Versión web: Next.js 15 + Canvas API para el motor de juego
-   - Versión escritorio: Tauri 2 (Rust + WebView2) para Windows
-   - Instaladores NSIS para Windows 10/11
-   - Motor de juego con detección de ritmo, combos y puntuaciones
-   - Sistema de iconos profesional con 5,194 SVGs
-   Estado: ✅ Activo (en desarrollo continuo)
+3. MuzicMania (projects/ciszugames/muzicmania)
+   Juego de ritmo multiplataforma: web, launcher de escritorio 2.6.49 beta (Windows, macOS, Linux y Android multi-ABI) y app móvil 1.0.2-beta. Incluye modo álbum/gauntlet, ranked multijugador con ELO, editor Rhythmor multi-chart, 100 niveles CC BY 4.0, tienda con Beatz, temporadas, pases y agenda. Estado: activo.
 
 4. CiszuBot (projects/ciszubot)
-   Bot de Discord multipropósito con landing page informativa.
-   - Website: Next.js 15 con información de comandos y características
-   - Bot: Discord.js v14 con comandos slash
-   - Documentación del servidor Shigamens incluida
-   Estado: ⚠️ Website activo, bot en desarrollo
+   Bot de Discord en producción 24/7 en Bot-Hosting (runtime v3.20.4, paquete 3.4.0): 179 comandos registrados y 100 slash activos en 13 categorías. Tiene dashboard OAuth en Cloudflare Workers, economía, moderación con Automod, música, niveles, tickets, alianzas, bienvenidas, sistema de casamiento, heartbeat de 60 s y soporte con tickets. Estado: activo.
 
-5. CiszuGamens (ciszugamens/)
-   Comunidad gaming oficial de Ciszu Network. Espacio para torneos, eventos y socialización.
-   - Servidor de Discord con canales temáticos por género
-   - Sistema de moderación y staff
-   - Torneos regulares de diversos videojuegos
-   Estado: ✅ Comunidad activa
+5. CiszuGamens (projects/ciszugamens)
+   Comunidad gaming oficial de Ciszu Network con reglas, directrices de staff y assets del servidor en Discord. Estado: activo.
 
-6. @ciszunetwork/cdn (packages/cdn)
-   Sistema compartido de resolución de assets e iconos.
-   - resolveIcon(name, style, format) para iconos SVG
-   - assetResolver.resolve(path) para assets multimedia
-   - Integración con Supabase Storage
-   Estado: ✅ Activo
+6. CiszuMods (projects/ciszumods y sección en el portal)
+   Mods y plugins oficiales; incluye Ciszu DRSV 2.3.0 para DaVinci Resolve/Fusion. Estado: activo.
+
+7. CiszuPy (projects/ciszupy)
+   Librería y CLI Python (Typer, Rich, Keyboard) publicada en PyPI como ciszupy 0.1.1. Estado: activo.
+
+8. CiszuAI (projects/ciszuai)
+   Capa de gobierno de permisos de modelos Gemini para los agentes del ecosistema. Estado: activo.
+
+9. @ciszunetwork/cdn y paquetes compartidos (packages/)
+   Resolver de assets e iconos, UI compartida (@ciszu/ui), base de datos Drizzle (@ciszunetwork/db), utilidades, email y pagos. Estado: activo.
 
 ECOSISTEMA TÉCNICO
-- Monorepo: pnpm workspaces + Turborepo
+- Monorepo pnpm 12.16.1 + Turborepo; Node.js 24
 - Frontend: Next.js 15 + React 19 + TypeScript 6 + Tailwind CSS v4
-- Backend: Supabase (PostgreSQL + Auth + Storage)
-- Desktop: Tauri 2 (Rust)
-- Bots: Discord.js v14
-- CI/CD: GitHub Actions + Vercel
-- Documentación: txt > md > docx > pdf (pipeline automatizado)
-- CDN: Supabase Storage (bucket ciszu-assets)
+- Backend: Supabase (PostgreSQL + Auth + Storage) + Drizzle ORM
+- Bot: Discord.js v14 + NestJS/Fastify + Supabase
+- Desktop/móvil: Tauri 2 (Rust) + Android
+- Despliegue: Cloudflare Workers (4 webs) + Cloudflare Pages (fachada FreeDomain/DNSExit) + Vercel como respaldo pausado + Netlify registrado como PaaS inferior
+- CI/CD: GitHub Actions (CI, CodeQL, gitleaks, deploys y uptime)
+- CDN: Supabase Storage ciszu-cdn
+- Documentación: pipeline TXT → MD → DOCX → PDF y documentación técnica en 7 proyectos (212 documentos)
 
-ESTÁNDARES DE DOCUMENTACIÓN
-Cada proyecto mantiene documentación en 4 formatos:
-- TXT: Fuente de verdad en texto plano
-- MD: Markdown para visualización web
-- DOCX: Microsoft Word para edición
-- PDF: Documento portátil para distribución
-
-Además, cada proyecto tiene documentation/ con documentación técnica para agentes de IA,
-siguiendo una estructura estandarizada de 12-19 archivos.
-
-ESTADO GENERAL DEL MONOREPO
-- Documentación: ✅ Completa en todos los proyectos
-- documentation: ✅ Reestructurados siguiendo modelo estandarizado
-- Formatos: ✅ txt, md, docx, pdf generados automáticamente
-- public/docs/: ✅ Creado en todos los websites
-- CI/CD: ✅ GitHub Actions funcionando
-- Despliegue: ✅ Automático a Vercel
+ESTADO GENERAL 2027
+- Cuenta CISZU ID compartida en las 4 webs: 2FA (email OTP, SMS, TOTP, passkeys), códigos de recuperación, API tokens personales, sesiones/dispositivos, correos secundarios y eliminación con recuperación en 15 días.
+- 4 webs desplegadas y activas en Cloudflare Workers con dominios de fachada FreeDomain, PWA y soporte/contacto con tickets reales.
+- Documentación técnica y pública revisada y regenerada a 2027 en todos los proyectos.
+- Repositorio público sin secretos: credenciales solo en vault cifrado local y Bitwarden.
 
 CONTACTO
 - Email: ciszunetwork@outlook.com
-- Ubicación: Caracas, Venezuela
-- Creador: Francisco Garcia (Ciszuko Antony)
+- Ubicación: Caracas, Venezuela (UTC -4)
+- Creador: Francisco García (Ciszuko Antony)
+- Web: www.ciszu.run.place · GitHub: github.com/Ciszu-Network
 
-----------------------------------------------------------------------------------------------------
-
+--------------------------------------------------------------------------------
 [ENGLISH]
 
-Ciszu Network is an independent, multi-purpose initiative that brings together software, entertainment, and community projects. Founded and operated by Ciszuko Antony (Francisco Garcia) from Caracas, Venezuela, the network ranges from modern web applications and Discord bots to rhythm games, automation tools, asset management systems, and gaming communities.
+Ciszu Network is an independent, multi-purpose digital ecosystem founded and operated by Ciszuko Antony (Francisco García) from Caracas, Venezuela. It brings together websites, a Discord bot, a cross-platform rhythm game, desktop tools, shared packages, a Python library, and a gaming community under common standards of design, engineering, security, and documentation.
 
 VISION AND PHILOSOPHY
-Our vision is to create a cohesive digital ecosystem where every project shares quality standards, design, and documentation. We do not aspire to be a corporation, but rather a space for free creation where code, art, and community converge under professional standards.
+To build a cohesive ecosystem where every project shares technical quality, neon visual identity, and verifiable documentation. Ciszu Network is not a corporation: it is a space for free creation where code, art, and community converge under professional standards.
 
-Core principles:
-- Open and transparent code
-- Complete documentation in multiple formats
-- Neon and cyberpunk aesthetic as visual identity
-- Polished and professional user experience
-- Build and deployment process automation
-- Security standards throughout all code
+Principles:
+- Open and transparent code (public GitHub repository)
+- Complete documentation in four formats (TXT, MD, DOCX, PDF) plus internal technical documentation
+- Neon cyan/pink on black visual identity
+- Security by design: RLS, rate limits, CSP/IAST, MFA, and isolated secret management
+- Automation for builds, documentation, and deployment
+- Bilingual Spanish/English interfaces and public documents
 
-ACTIVE PROJECTS
-
+ACTIVE PROJECTS (JANUARY 2027)
 1. CiszuNetwork Page (projects/ciszu/website)
-   Main portal of the network. Next.js 15 with App Router, strict TypeScript, and Tailwind CSS v4.
-   Serves as an information hub about all network projects.
-   Status: ✅ Active
+   Main ecosystem portal on Cloudflare Workers with the FreeDomain facade. Next.js 15, TypeScript 6, Tailwind CSS v4, and Puck visual editing. Includes 2027 information, help, FAQ, support tickets, and CISZU ID. Status: active.
 
 2. Ciszuko Antony Portfolio (projects/ciszukoantony/website)
-   Personal portfolio of Francisco Garcia. Shows projects, skills, and experience.
-   Next.js 15 with responsive design and neon palette.
-   Status: ✅ Active
+   Personal portfolio and digital brand. Next.js 15, installable PWA, certificates, music, projects, and official links. Cloudflare Workers + FreeDomain facade. Status: active.
 
-3. MuzicMania (projects/muzicmania)
-   Rhythm game with neon and cyberpunk aesthetics. Rhythm platform with web and desktop modes.
-   - Web version: Next.js 15 + Canvas API for game engine
-   - Desktop version: Tauri 2 (Rust + WebView2) for Windows
-   - NSIS installers for Windows 10/11
-   - Game engine with beat detection, combos, and scoring
-   - Professional icon system with 5,194 SVGs
-   Status: ✅ Active (continuous development)
+3. MuzicMania (projects/ciszugames/muzicmania)
+   Cross-platform rhythm game: web, desktop launcher 2.6.49 beta (Windows, macOS, Linux, and multi-ABI Android), and mobile app 1.0.2-beta. Includes album/gauntlet mode, ranked multiplayer with ELO, multi-chart Rhythmor editor, 100 CC BY 4.0 levels, Beatz store, seasons, passes, and agenda. Status: active.
 
 4. CiszuBot (projects/ciszubot)
-   Multi-purpose Discord bot with informative landing page.
-   - Website: Next.js 15 with command info and features
-   - Bot: Discord.js v14 with slash commands
-   - Shigamens Server documentation included
-   Status: ⚠️ Website active, bot in development
+   Discord bot running 24/7 on Bot-Hosting (runtime v3.20.4, package 3.4.0): 179 registered commands and 100 active slash commands across 13 categories. OAuth dashboard on Cloudflare Workers, economy, moderation with Automod, music, levels, tickets, alliances, welcomes, marriage system, 60 s heartbeat, and ticket support. Status: active.
 
-5. CiszuGamens (ciszugamens/)
-   Official gaming community of Ciszu Network. Space for tournaments, events, and socializing.
-   - Discord server with themed channels by genre
-   - Moderation and staff system
-   - Regular tournaments of various video games
-   Status: ✅ Active community
+5. CiszuGamens (projects/ciszugamens)
+   Official Ciszu Network gaming community with server rules, staff guidelines, and Discord assets. Status: active.
 
-6. @ciszunetwork/cdn (packages/cdn)
-   Shared asset and icon resolution system.
-   - resolveIcon(name, style, format) for SVG icons
-   - assetResolver.resolve(path) for multimedia assets
-   - Integration with Supabase Storage
-   Status: ✅ Active
+6. CiszuMods (projects/ciszumods and portal section)
+   Official mods and plugins; includes Ciszu DRSV 2.3.0 for DaVinci Resolve/Fusion. Status: active.
+
+7. CiszuPy (projects/ciszupy)
+   Python library and CLI (Typer, Rich, Keyboard) published on PyPI as ciszupy 0.1.1. Status: active.
+
+8. CiszuAI (projects/ciszuai)
+   Governance layer for Gemini model permissions used by ecosystem agents. Status: active.
+
+9. @ciszunetwork/cdn and shared packages (packages/)
+   Asset and icon resolver, shared UI (@ciszu/ui), Drizzle database layer (@ciszunetwork/db), utilities, email, and payments. Status: active.
 
 TECHNICAL ECOSYSTEM
-- Monorepo: pnpm workspaces + Turborepo
+- pnpm 12.16.1 monorepo + Turborepo; Node.js 24
 - Frontend: Next.js 15 + React 19 + TypeScript 6 + Tailwind CSS v4
-- Backend: Supabase (PostgreSQL + Auth + Storage)
-- Desktop: Tauri 2 (Rust)
-- Bots: Discord.js v14
-- CI/CD: GitHub Actions + Vercel
-- Documentation: txt > md > docx > pdf (automated pipeline)
-- CDN: Supabase Storage (ciszu-assets bucket)
+- Backend: Supabase (PostgreSQL + Auth + Storage) + Drizzle ORM
+- Bot: Discord.js v14 + NestJS/Fastify + Supabase
+- Desktop/mobile: Tauri 2 (Rust) + Android
+- Deployment: Cloudflare Workers (4 websites) + Cloudflare Pages (FreeDomain/DNSExit facade) + Vercel paused as backup + Netlify registered as lower-tier PaaS
+- CI/CD: GitHub Actions (CI, CodeQL, gitleaks, deploys, uptime)
+- CDN: Supabase Storage ciszu-cdn
+- Documentation: TXT → MD → DOCX → PDF pipeline plus technical documentation in 7 projects (212 documents)
 
-DOCUMENTATION STANDARDS
-Each project maintains documentation in 4 formats:
-- TXT: Source of truth in plain text
-- MD: Markdown for web viewing
-- DOCX: Microsoft Word for editing
-- PDF: Portable document for distribution
-
-Additionally, each project has documentation/ with technical documentation for AI agents,
-following a standardized structure of 12-19 files.
-
-MONOREPO GENERAL STATUS
-- Documentation: ✅ Complete in all projects
-- documentation: ✅ Restructured following standardized model
-- Formats: ✅ txt, md, docx, pdf generated automatically
-- public/docs/: ✅ Created in all websites
-- CI/CD: ✅ GitHub Actions operational
-- Deployment: ✅ Automatic to Vercel
+GENERAL STATUS 2027
+- Shared CISZU ID account across the 4 websites: 2FA (email OTP, SMS, TOTP, passkeys), recovery codes, personal API tokens, sessions/devices, secondary emails, and 15-day deletion with recovery.
+- 4 websites deployed and active on Cloudflare Workers with FreeDomain facade domains, PWA, and real ticket support/contact.
+- Technical and public documentation reviewed and regenerated for 2027 across all projects.
+- Public repository with no secrets: credentials only in the local encrypted vault and Bitwarden.
 
 CONTACT
 - Email: ciszunetwork@outlook.com
-- Location: Caracas, Venezuela
-- Creator: Francisco Garcia (Ciszuko Antony)
+- Location: Caracas, Venezuela (UTC -4)
+- Creator: Francisco García (Ciszuko Antony)
+- Web: www.ciszu.run.place · GitHub: github.com/Ciszu-Network

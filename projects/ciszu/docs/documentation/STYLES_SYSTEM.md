@@ -1,8 +1,8 @@
 ﻿# STYLES_SYSTEM — Sistema de Estilos de las Aplicaciones (Ciszu Network)
 
-Versión: 1.1.0
-Actualización: 2026-11-13
-Identificador: STYLES_SYSTEM_V1.1.0_2026_11_13_ciszunetwork
+Versión: 1.1.1
+Actualización: 2027-01-02
+Identificador: STYLES_SYSTEM_V1.1.1_2027_01_02_ciszunetwork
 
 > **Definición**: sistema de estilos global de las aplicaciones: cómo se aplica el color
 > (remite a `COLOR_SYSTEM.md`), tipografías, layouts, componentes, patrones de estilo y
@@ -239,5 +239,5 @@ La capa se aplica a proyectos, servicios, features del bot, plataformas,
 ecosistema y docks. Los grids con muchas tarjetas usan `prefetch={false}` para
 no disparar RSC por cada card visible.
 
-_Última revisión: 13 nov 2026._ Relacionado: `COLOR_SYSTEM.md`, `ICON_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `COLOR_SYSTEM.md`, `ICON_SYSTEM.md`,
 `FRAMEWORKS_SYSTEM.md`, `FRONTEND_SYSTEM.md`, `FULL_STACK_SYSTEM.md`.

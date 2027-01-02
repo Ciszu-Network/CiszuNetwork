@@ -1,11 +1,10 @@
 CISZU NETWORK - DOCUMENTACIÓN OFICIAL
 Nombre: LICENSE
-Versión: 1.0.0
-Actualización: 2026-07-28
-Identificador: LICENSE_V1.0.0_2026_07_28_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: LICENSE_V1.0.1_2027_01_02_ciszunetwork
 
 ---
-
 
 LICENCIA / LICENSE
 
@@ -52,7 +51,6 @@ individuales. Consulta los archivos de atribución en cada proyecto.
 
 
 ---
-
 
 [ENGLISH]
 

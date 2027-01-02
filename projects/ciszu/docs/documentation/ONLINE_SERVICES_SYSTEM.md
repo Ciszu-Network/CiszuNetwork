@@ -1,8 +1,8 @@
 # ONLINE_SERVICES_SYSTEM — Servicios y sitios en línea usados (Ciszu Network)
 
-Versión: 2.1.3
-Actualización: 2026-12-23
-Identificador: ONLINE_SERVICES_SYSTEM_V2.1.3_2026_12_23_ciszunetwork
+Versión: 2.1.4
+Actualización: 2027-01-02
+Identificador: ONLINE_SERVICES_SYSTEM_V2.1.4_2027_01_02_ciszunetwork
 
 > Inventario oficial de las plataformas online y servicios usados por Ciszu Network (ago 2026).
 > Incluye enlaces a dashboards, APIs y servicios. Complementa `FULL_STACK_SYSTEM.md` (lado técnico
@@ -242,6 +242,6 @@ tarjeta, cuenta/email, secretos, y actualizar este doc + `AGENTS.md` + `FULL_STA
 - [ ] ¿Los límites free siguen vigentes y sin riesgo de corte?
 - [ ] ¿El inventario está actualizado en este doc, `AGENTS.md` y `VAULT_SYSTEM.md`?
 
-_Última revisión: 10 nov 2026._ Relacionado: `CONTACTS_PROTOCOLS.md`, `VAULT_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `CONTACTS_PROTOCOLS.md`, `VAULT_SYSTEM.md`,
 `ANALYTICS_SYSTEM.md`, `MONITORING_SYSTEM.md`, `PAYMENTS_SYSTEM.md`, `FULL_STACK_SYSTEM.md`,
 `MODELS_LLM_SYSTEM.md`, `UI_COMPONENTS_SYSTEM.md`, `PACKAGES_SYSTEM.md`.

@@ -1,8 +1,8 @@
 # API_TOKENS_SYSTEM — API tokens personales de CISZU ID
 
 **Versión:** 1.0.0
-**Actualización:** 2026-12-27
-**Identificador:** API_TOKENS_SYSTEM_V1.0.0_2026_12_27_ciszunetwork
+**Actualización:** 2027-01-02
+**Identificador:** API_TOKENS_SYSTEM_V1.0.0_2027_01_02_ciszunetwork
 **Definición:** sistema de tokens de API personales por cuenta y por website de Ciszu Network (CiszuNetwork, CiszukoAntony, CiszuBot y MuzicMania), con prefijos aislados, hash en base de datos, scopes granulares, verificación 2FA obligatoria y gestión desde Seguridad de la cuenta.
 
 **Estado (27 dic 2026):** implementado en las 4 webs. Migración `20261226000006_ciszu_api_tokens.sql` aplicada en Supabase; handlers y utilidades en `packages/utils/src/apiTokens.ts` y `apiTokenRoutes.ts`; UI compartida `packages/ui/src/auth/ApiTokensSection.tsx`; E2E de API verificado (creación con 2FA, scopes, aislamiento por website, pausa/reanudación, renovación, rollback, historial y borrado) y UI verificada con Playwright.
@@ -251,4 +251,4 @@ Al crear un token con `all`, el usuario obtiene todos los scopes de esa web, per
 
 `SECURITY_PROTOCOLS.md` · `AUTH_SYSTEM.md` · `ACCOUNT_SYSTEM.md` · `LOGIN_REGISTER_PROTOCOLS.md` · `DB_SYSTEM.md` · `BACKEND_SYSTEM.md` · `PACKAGES_SYSTEM.md` · `COMMUNITY_ALBUMS_SYSTEM.md` (MuzicMania) · `SITE_ROUTING_SYSTEM.md`.
 
-_Última revisión: 31 dic 2026._
+_Última revisión: 2027-01-02._

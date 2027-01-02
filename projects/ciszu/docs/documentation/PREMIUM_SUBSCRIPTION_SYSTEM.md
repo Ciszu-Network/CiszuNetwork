@@ -1,8 +1,8 @@
 # PREMIUM_SUBSCRIPTION_SYSTEM — Beta Trial, planes y suscripciones (MuzicMania + CiszuBot)
 
-Versión: 1.0.0
-Actualización: 2026-12-16
-Identificador: PREMIUM_SUBSCRIPTION_SYSTEM_V1.0.0_2026_12_16_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: PREMIUM_SUBSCRIPTION_SYSTEM_V1.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: implementación técnica y operativa del sistema Premium de MuzicMania y
 > CiszuBot: free trial automático de beta (mismo tier que el plan premium 1), compra de planes
@@ -386,6 +386,6 @@ en CiszuBot.
 - Términos/premium CiszuBot: `projects/ciszubot/website/src/lib/premiumContent.ts` y
   `projects/ciszubot/website/src/app/terms/page.tsx`.
 
-_Última revisión: 17 dic 2026._ Relacionado: `DISCOUNTS_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `DISCOUNTS_SYSTEM.md`,
 `MONETIZATION_MODELS_SYSTEM.md`, `PAYMENTS_SYSTEM.md`, `MONETIZATION_PROTOCOLS.md`,
 `STORE_ECONOMY_PLAN.md`, `SECURITY_PROTOCOLS.md`.

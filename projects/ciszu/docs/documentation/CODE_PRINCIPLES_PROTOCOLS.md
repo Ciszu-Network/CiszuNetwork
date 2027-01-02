@@ -1,8 +1,8 @@
 # 🧠 CODE_PRINCIPLES_PROTOCOLS — Principios de Programación y Protocolos de Ingeniería (Ciszu Network)
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: CODE_PRINCIPLES_PROTOCOLS_V2.0.0_2026_08_13_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: CODE_PRINCIPLES_PROTOCOLS_V2.0.1_2027_01_02_ciszunetwork
 
 > Documentación para agentes de IA. Define las reglas de oro de diseño y calidad de software
 > aplicables a todo el código del monorepo, así como los **protocolos de trabajo del equipo
@@ -212,5 +212,5 @@ Un componente debe comportarse como la mayoría de los desarrolladores esperan:
 - `TESTING_SYSTEM.md` — cómo se prueba cada capa.
 - `GLOBAL_SYSTEM.md` — protocolo de tarea, inicio y cierre de sesión.
 
-_Última revisión: 10 nov 2026._ Relacionado: `SECURITY_PROTOCOLS.md`, `DEVSECOPS_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `SECURITY_PROTOCOLS.md`, `DEVSECOPS_SYSTEM.md`,
 `GLOBAL_SYSTEM.md`, `TESTING_SYSTEM.md`, `DB_SYSTEM.md`.

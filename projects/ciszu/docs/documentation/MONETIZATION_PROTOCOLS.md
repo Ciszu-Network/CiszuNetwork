@@ -1,8 +1,8 @@
 # MONETIZATION_PROTOCOLS — Monetización de Ciszu Network
 
-Versión: 1.1.0
-Actualización: 2026-12-16
-Identificador: MONETIZATION_PROTOCOLS_V1.1.0_2026_12_16_ciszunetwork
+Versión: 1.1.1
+Actualización: 2027-01-02
+Identificador: MONETIZATION_PROTOCOLS_V1.1.1_2027_01_02_ciszunetwork
 
 > **Definición**: protocolos de monetización de Ciszu Network: donaciones directas e
 > indirectas, anuncios, tienda de MuzicMania con Beatz, planes Premium de CiszuBot y reglas de
@@ -173,5 +173,5 @@ Los anuncios son una forma pasiva de monetizar sin pedir dinero:
 - Páginas legales: términos de `ciszu`, `ciszubot`, `muzicmania`; privacidad de `ciszubot`;
   completar cobertura por web antes de activar cobros generalizados.
 
-_Última revisión: 16 dic 2026._ Relacionado: `MONETIZATION_MODELS_SYSTEM.md`,
+_Última revisión: 2027-01-02._ Relacionado: `MONETIZATION_MODELS_SYSTEM.md`,
 `PAYMENTS_SYSTEM.md`, `STORE_ECONOMY_PLAN.md`, `AD_SYSTEM.md`, `ANALYTICS_SYSTEM.md`.

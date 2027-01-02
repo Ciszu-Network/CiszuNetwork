@@ -1,11 +1,10 @@
 CISZU NETWORK - DOCUMENTACIÓN OFICIAL
 Nombre: GUIDELINES
-Versión: 1.0.0
-Actualización: 2026-07-28
-Identificador: GUIDELINES_V1.0.0_2026_07_28_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: GUIDELINES_V1.0.1_2027_01_02_ciszunetwork
 
 ---
-
 
 DIRECTRICES / GUIDELINES
 
@@ -31,7 +30,6 @@ DIRECTRICES DE COMUNIDAD
 
 
 ---
-
 
 [ENGLISH]
 

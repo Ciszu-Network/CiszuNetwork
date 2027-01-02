@@ -1,8 +1,8 @@
 # MATERIAL_ICONS_PROTOCOLS — Material Icon Theme, Catálogo y Protocolos (v5.36.1)
 
-Versión: 2.0.0
-Actualización: 2026-11-10
-Identificador: MATERIAL_ICONS_PROTOCOLS_V2.0.0_2026_08_13_ciszunetwork
+Versión: 2.0.1
+Actualización: 2027-01-02
+Identificador: MATERIAL_ICONS_PROTOCOLS_V2.0.1_2027_01_02_ciszunetwork
 
 > Estatus: **protocolo oficial** de iconografía del monorepo. Documento GENERADO por
 > `scripts/generate-material-icons-doc.js` — no editar a mano.
@@ -978,3 +978,5 @@ El `value` debe ser un nombre de la columna "Icono" de la tabla de folder icons 
 
 > `—` en Extensiones/Nombres = sin match por defecto (solo por patrón/scripts o config manual).
 > Los iconos con nombres de archivo son los que matchean dotfiles y archivos de config (p.ej. `.gitignore`, `package.json`, `next.config.ts`).
+
+_Última revisión: 2027-01-02._

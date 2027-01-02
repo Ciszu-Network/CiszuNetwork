@@ -1,8 +1,8 @@
 # WORKFLOW_SYSTEM — Flujo de Trabajo (CiszuBot)
 
-Versión: 1.0.0
-Actualización: 2026-10-23
-Identificador: WORKFLOW_SYSTEM_V1.0.0_2026_08_13_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: WORKFLOW_SYSTEM_V1.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: Documenta el flujo de trabajo diario del proyecto CiszuBot: comandos reales (pnpm por workspace), desarrollo del bot y la web, Docker, pipeline de documentación, reglas de git, protocolo de inicio/cierre de sesión y troubleshooting.
 
@@ -237,3 +237,5 @@ Al acercarse al límite de contexto (~110-120k tokens en opencode):
 - [ ] Protocolos de inicio/cierre de sesión completos.
 - [ ] Tabla de troubleshooting sin datos inventados.
 - [ ] Referencias cruzadas a `ARCHITECTURE.md`, `STACK_SYSTEM.md`, `BRAND_PLAN.md` y `VPS_PLAN.md` (ciszu).
+
+_Última revisión: 2027-01-02._

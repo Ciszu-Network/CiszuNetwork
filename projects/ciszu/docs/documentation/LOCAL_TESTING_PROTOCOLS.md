@@ -1,8 +1,8 @@
 # LOCAL_TESTING_PROTOCOLS — Protocolos de Pruebas Locales (Ciszu Network)
 
-Versión: 1.0.0
-Actualización: 2026-11-10
-Identificador: LOCAL_TESTING_PROTOCOLS_V1.0.0_2026_08_16_ciszunetwork
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: LOCAL_TESTING_PROTOCOLS_V1.0.1_2027_01_02_ciszunetwork
 
 > **Definición**: protocolo obligatorio de pruebas en local del monorepo: cuándo usar dev
 > con la consola, puertos oficiales, verificación mínima antes de reportar terminada una
@@ -248,4 +248,4 @@ Notas:          <señales residuales, logs, pendientes>
 - `FRONTEND_SYSTEM.md`, `STYLES_SYSTEM.md`, `UI_COMPONENTS_SYSTEM.md`.
 - `GLOBAL_SYSTEM.md` — operación diaria general.
 
-_Última revisión: 10 nov 2026._ Relacionado: `DEV_CONSOLE_SYSTEM.md`, `DEBUGGING_SYSTEM.md`, `TESTING_SYSTEM.md`.
+_Última revisión: 2027-01-02._ Relacionado: `DEV_CONSOLE_SYSTEM.md`, `DEBUGGING_SYSTEM.md`, `TESTING_SYSTEM.md`.

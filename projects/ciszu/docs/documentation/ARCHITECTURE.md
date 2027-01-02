@@ -1,8 +1,8 @@
 ﻿# ARCHITECTURE — Arquitectura de Ciszu Network
 
-Versión: 2.1.1
-Actualización: 2026-12-23
-Identificador: ARCHITECTURE_V2.1.1_2026_12_23_ciszunetwork
+Versión: 2.1.2
+Actualización: 2027-01-02
+Identificador: ARCHITECTURE_V2.1.2_2027_01_02_ciszunetwork
 
 > **Definición**: visión estructural del monorepo: repositorio, proyectos, paquetes
 > compartidos, servicios y decisiones de diseño clave del ecosistema.
@@ -19,10 +19,10 @@ ciszu-network/                        # Monorepo pnpm + Turbo
 │   ├── muzicmania/                   # MuzicMania — juego de ritmo
 │   │   ├── website/                  #   Web (Next.js 15 + Tauri)
 │   │   ├── launcher/                 #   App escritorio (Tauri + Rust)
-│   │   └── mobile/                   #   Móvil (placeholder)
+│   │   └── mobile/                   #   App móvil Android (Capacitor/Tauri)
 │   └── ciszubot/                     # CiszuBot
 │       ├── website/                  #   Landing + estado en vivo (Next.js 15)
-│       └── discord-bot/              #   Bot (Discord.js + Express, TypeScript)
+│       └── discord-bot/              #   Bot (Discord.js + NestJS/Fastify, TypeScript)
 │   └── ciszugamens/                  # CiszuGamens
 │       ├── website/                  #   Landing Next.js 15 (en desarrollo)
 │       ├── content/                  #   Assets (logos, banners, thumbnails)
@@ -247,5 +247,4 @@ Bot: Docker (node:24-alpine) ──► Discord ──► Supabase
 - [ ] Seguridad → RLS, rate limit, CSP/IAST y secretos por env revisados.
 - [ ] Los assets se sirven por resolver/CDN, nunca por `public/` salvo docs/pwa/sw.
 
-_Última revisión: 10 nov 2026._
-
+_Última revisión: 2027-01-02._

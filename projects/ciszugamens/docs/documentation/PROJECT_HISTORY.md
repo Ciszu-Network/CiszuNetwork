@@ -1,12 +1,16 @@
 # PROJECT_HISTORY — Historial de CiszuGamens
 
-Versión: 1.0.0
-Actualización: 2026-10-23
-Identificador: PROJECT_HISTORY_V1.0.0_2026_08_29_ciszugamens
+Versión: 1.0.1
+Actualización: 2027-01-02
+Identificador: PROJECT_HISTORY_V1.0.1_2027_01_02_ciszugamens
 
 > **Definición**: registro cronológico de hitos y eventos relevantes del proyecto.
 
 ---
+
+## 2027-01-02 — Actualización documental 2027
+
+- Revisión y regeneración de documentación técnica y de las reglas/directrices del servidor en txt, md, docx y pdf; cabeceras y fechas actualizadas a 2027.
 
 ## 2026-08-29 — Recuperación y recreación de estructura
 
@@ -29,4 +33,4 @@ Identificador: PROJECT_HISTORY_V1.0.0_2026_08_29_ciszugamens
 
 ---
 
-_Última revisión: 23 oct 2026._
+_Última revisión: 2027-01-02._

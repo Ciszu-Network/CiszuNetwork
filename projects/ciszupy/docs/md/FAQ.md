@@ -1,11 +1,10 @@
 CISZUPY - DOCUMENTACIÓN OFICIAL
 Nombre: FAQ
-Versión: 0.1.0
-Actualización: 2026-09-17
-Identificador: FAQ_V0.1.0_2026_09_17_ciszupy
+Versión: 0.1.1
+Actualización: 2027-01-02
+Identificador: FAQ_V0.1.1_2027_01_02_ciszupy
 
 ---
-
 
 PREGUNTAS FRECUENTES / FREQUENTLY ASKED QUESTIONS
 
@@ -31,7 +30,6 @@ R: Sí, puedes sugerirlos en el servidor de Discord o en GitHub Issues.
 
 
 ---
-
 
 [ENGLISH]
 
